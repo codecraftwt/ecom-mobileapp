@@ -1,7 +1,21 @@
-import { ArrowUpDown, type LucideIcon, Search, SearchX, SlidersHorizontal } from 'lucide-react-native';
+import {
+  ArrowUpDown,
+  Heart,
+  type LucideIcon,
+  Search,
+  SearchX,
+  SlidersHorizontal,
+} from 'lucide-react-native';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Pressable, ScrollView, Switch, View } from 'react-native';
-import { ProductCard, ProductGridSkeleton, useProductGrid } from '../../components/commerce';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import {
+  ProductCard,
+  ProductGridSkeleton,
+  PromoCard,
+  SearchBarButton,
+  useProductGrid,
+} from '../../components/commerce';
 import {
   AppButton,
   AppScreen,
@@ -9,6 +23,7 @@ import {
   Chip,
   EmptyState,
   ErrorState,
+  GradientView,
   IconButton,
   ScreenHeader,
   Sheet,
@@ -16,6 +31,7 @@ import {
 } from '../../components/ui';
 import { useNavStore } from '../../navigation/useNavStore';
 import { fetchProducts, useCatalogStore } from '../../stores/useCatalogStore';
+import { VIVID } from '../../theme/palette';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Product } from '../../types/platform';
 import { formatMoney, plural } from '../../utils/format';
@@ -41,13 +57,16 @@ const DISCOUNTS = [10, 25, 40];
 function ToolbarButton({
   label,
   icon: Icon,
+  active,
   onPress,
 }: {
   label: string;
   icon: LucideIcon;
+  /** Filled in while it is changing what the list shows. */
+  active: boolean;
   onPress: () => void;
 }) {
-  const { colors, spacing } = useTheme();
+  const { colors, radius, spacing } = useTheme();
   return (
     <Pressable
       onPress={onPress}
@@ -59,11 +78,19 @@ function ToolbarButton({
         alignItems: 'center',
         justifyContent: 'center',
         gap: spacing.sm,
-        opacity: pressed ? 0.5 : 1,
+        paddingHorizontal: spacing.sm,
+        borderRadius: radius.full,
+        backgroundColor: active ? colors.primary : colors.surface,
+        opacity: pressed ? 0.6 : 1,
       })}
     >
-      <Icon size={16} color={colors.text} />
-      <AppText variant="bodySm" weight="600" numberOfLines={1}>
+      <Icon size={17} color={active ? colors.primaryForeground : colors.primary} />
+      <AppText
+        variant="bodySm"
+        weight="600"
+        numberOfLines={1}
+        style={{ flexShrink: 1, color: active ? colors.primaryForeground : colors.text }}
+      >
         {label}
       </AppText>
     </Pressable>
@@ -86,7 +113,8 @@ export function ListingScreen({
   minDiscount = 0,
   onBack,
 }: ListingScreenProps) {
-  const { colors, store, spacing } = useTheme();
+  const { colors, tints, store, spacing } = useTheme();
+  const insets = useSafeAreaInsets();
   const push = useNavStore((s) => s.push);
   const openTab = useNavStore((s) => s.openTab);
   const categories = useCatalogStore((s) => s.categories);
@@ -142,25 +170,36 @@ export function ListingScreen({
 
   const header = (
     <>
-      <ScreenHeader
-        title={title}
-        subtitle={status === 'ready' ? plural(visible.length, 'item') : undefined}
-        onBack={onBack}
-        right={
-          <IconButton
-            icon={Search}
-            label="Search products"
-            onPress={() => push({ name: 'search', initialQuery: q })}
-          />
-        }
-      />
-      <View
-        style={{
-          backgroundColor: colors.surface,
-          borderBottomWidth: 1,
-          borderBottomColor: colors.border,
-        }}
-      >
+      {onBack ? (
+        <ScreenHeader
+          title={title}
+          subtitle={status === 'ready' ? plural(visible.length, 'item') : undefined}
+          onBack={onBack}
+          right={
+            <IconButton
+              icon={Search}
+              label="Search products"
+              color="#FFFFFF"
+              onPress={() => push({ name: 'search', initialQuery: q })}
+            />
+          }
+        />
+      ) : (
+        <GradientView
+          from={tints.heroFrom}
+          to={tints.heroTo}
+          style={{
+            paddingTop: insets.top + spacing.md,
+            paddingBottom: spacing.lg,
+            paddingHorizontal: spacing.lg,
+            borderBottomLeftRadius: 24,
+            borderBottomRightRadius: 24,
+          }}
+        >
+          <SearchBarButton />
+        </GradientView>
+      )}
+      <View style={{ paddingTop: spacing.md, gap: spacing.md }}>
         {!onBack && categories.length > 0 ? (
           <ScrollView
             horizontal
@@ -168,8 +207,6 @@ export function ListingScreen({
             contentContainerStyle={{
               gap: spacing.sm,
               paddingHorizontal: spacing.lg,
-              paddingTop: spacing.md,
-              paddingBottom: spacing.xs,
             }}
           >
             {[{ _id: '', name: 'All' }, ...categories].map((c) => (
@@ -186,16 +223,17 @@ export function ListingScreen({
             ))}
           </ScrollView>
         ) : null}
-        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+        <View style={{ flexDirection: 'row', gap: spacing.md, paddingHorizontal: spacing.lg }}>
           <ToolbarButton
             label={sort === 'newest' ? 'Sort' : SORTS.find((s) => s.key === sort)!.label}
             icon={ArrowUpDown}
+            active={sort !== 'newest'}
             onPress={() => setSheet('sort')}
           />
-          <View style={{ width: 1, height: 20, backgroundColor: colors.border }} />
           <ToolbarButton
             label={activeFilters > 0 ? `Filter (${activeFilters})` : 'Filter'}
             icon={SlidersHorizontal}
+            active={activeFilters > 0}
             onPress={() => {
               setDraft(filters);
               setSheet('filter');
@@ -255,6 +293,17 @@ export function ListingScreen({
                 />
               ) : null}
             </View>
+          ) : undefined
+        }
+        ListFooterComponent={
+          !onBack && visible.length > 0 ? (
+            <PromoCard
+              icon={Heart}
+              title="Not ready to decide?"
+              message="Tap a heart to save it to your wishlist."
+              gradient={VIVID.violet}
+              onPress={() => openTab('wishlist')}
+            />
           ) : undefined
         }
         ListEmptyComponent={

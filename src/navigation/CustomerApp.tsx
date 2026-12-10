@@ -33,6 +33,9 @@ const TAB_SCREENS: Record<CustomerTab, React.ReactElement> = {
   account: <AccountScreen />,
 };
 
+/** Screens whose top edge follows the light or dark theme. */
+const PLAIN_TOP_ROUTES: Array<Route['name']> = ['product', 'search', 'orderSuccess'];
+
 function renderRoute(route: Route): React.ReactNode {
   const { pop } = useNavStore.getState();
   switch (route.name) {
@@ -94,8 +97,9 @@ export function CustomerApp() {
     return () => sub.remove();
   }, []);
 
-  // The account header runs its dark gradient up under the clock.
-  const lightClock = mode === 'dark' || (tab === 'account' && !covered);
+  const topRoute = useNavStore((s) => [...s.stack].reverse().find((e) => !e.closing)?.route.name);
+  // Every other screen runs the brand gradient up under the clock.
+  const lightClock = mode === 'dark' || !topRoute || !PLAIN_TOP_ROUTES.includes(topRoute);
 
   return (
     <View style={{ flex: 1 }}>

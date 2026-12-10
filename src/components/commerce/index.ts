@@ -3,6 +3,7 @@ export { CategoryStrip } from './CategoryStrip';
 export { OrderTracker } from './OrderTracker';
 export { PriceRow } from './PriceRow';
 export { PriceSummary, type SummaryLine } from './PriceSummary';
+export { PromoCard } from './PromoCard';
 export {
   ProductCard,
   ProductGrid,
@@ -11,4 +12,6 @@ export {
   useProductGrid,
 } from './ProductCard';
 export { ProductImage } from './ProductImage';
+export { SearchBarButton } from './SearchBarButton';
+export { Suggestions } from './Suggestions';
 export { WishlistButton } from './WishlistButton';

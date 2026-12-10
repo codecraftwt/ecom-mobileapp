@@ -1,6 +1,15 @@
-import { Bell, Search, ShoppingBag } from 'lucide-react-native';
+import {
+  ArrowRight,
+  BadgePercent,
+  Bell,
+  Heart,
+  type LucideIcon,
+  Package,
+  ShoppingBag,
+  Sparkles,
+} from 'lucide-react-native';
 import React, { useMemo } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   type Banner,
@@ -9,6 +18,7 @@ import {
   ProductGrid,
   ProductGridSkeleton,
   ProductRail,
+  SearchBarButton,
 } from '../../components/commerce';
 import {
   AppButton,
@@ -17,7 +27,9 @@ import {
   BrandMark,
   EmptyState,
   ErrorState,
+  GradientView,
   IconButton,
+  PressableScale,
   SectionHeader,
   Skeleton,
 } from '../../components/ui';
@@ -27,72 +39,150 @@ import { useAuthStore } from '../../stores/useAuthStore';
 import { useCatalogStore } from '../../stores/useCatalogStore';
 import { useOrdersStore } from '../../stores/useOrdersStore';
 import { useShopper } from '../../stores/useShopperStore';
+import { VIVID } from '../../theme/palette';
 import { useTheme } from '../../theme/ThemeProvider';
 import { mix } from '../../utils/color';
+import { formatMoney } from '../../utils/format';
 import { galleryImages, summarize } from '../../utils/product';
 
 const GRID_LIMIT = 10;
 /** Below this, shelves would only repeat what the main grid already shows. */
 const SHELF_MIN_CATALOG = 8;
+const MAX_BANNERS = 4;
+
+/** The header owns the brand colour, so banners contrast with it. */
+const BANNER_COLORS = [VIVID.violet, VIVID.teal, VIVID.orange, VIVID.blue];
 
 function HomeHeader() {
-  const { colors, tints, store, spacing, radius } = useTheme();
+  const { tints, store, spacing } = useTheme();
   const insets = useSafeAreaInsets();
   const push = useNavStore((s) => s.push);
   const firstName = useAuthStore((s) => s.user?.name.trim().split(' ')[0]);
   const unread = useUnreadUpdates();
 
   return (
-    <View
+    <GradientView
+      from={tints.heroFrom}
+      to={tints.heroTo}
       style={{
-        backgroundColor: colors.surface,
-        paddingTop: insets.top + spacing.xs,
-        paddingBottom: spacing.md,
+        paddingTop: insets.top + spacing.sm,
+        paddingBottom: spacing.lg,
         paddingHorizontal: spacing.lg,
-        borderBottomWidth: 1,
-        borderBottomColor: colors.border,
+        gap: spacing.md,
+        borderBottomLeftRadius: 24,
+        borderBottomRightRadius: 24,
       }}
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-        <BrandMark size={38} />
+        <View style={{ padding: 2, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.28)' }}>
+          <BrandMark size={40} />
+        </View>
         <View style={{ flex: 1 }}>
-          <AppText variant="h3" numberOfLines={1}>
+          <AppText variant="h2" numberOfLines={1} style={{ color: '#FFFFFF' }}>
+            {firstName ? `Hi, ${firstName}` : 'Welcome'}
+          </AppText>
+          <AppText
+            variant="bodySm"
+            numberOfLines={1}
+            style={{ color: 'rgba(255,255,255,0.86)' }}
+          >
             {store?.name || 'Store'}
           </AppText>
-          {firstName ? (
-            <AppText variant="caption" tone="muted" numberOfLines={1}>
-              Hi {firstName}, good to see you
-            </AppText>
-          ) : null}
         </View>
         <IconButton
           icon={Bell}
           label="Notifications"
           badge={unread}
+          color="#1C1420"
           onPress={() => push({ name: 'notifications' })}
-          style={{ marginRight: -spacing.sm }}
+          style={{ backgroundColor: '#FFFFFF' }}
         />
       </View>
 
-      <Pressable
-        onPress={() => push({ name: 'search' })}
-        accessibilityRole="search"
-        accessibilityLabel="Search products"
+      <SearchBarButton />
+    </GradientView>
+  );
+}
+
+function Shortcut({
+  icon: Icon,
+  label,
+  gradient,
+  onPress,
+}: {
+  icon: LucideIcon;
+  label: string;
+  gradient: { from: string; to: string };
+  onPress: () => void;
+}) {
+  const { spacing } = useTheme();
+  return (
+    <PressableScale
+      onPress={onPress}
+      scaleTo={0.94}
+      accessibilityLabel={label}
+      style={{ flex: 1, alignItems: 'center', gap: spacing.sm }}
+    >
+      <GradientView
+        from={gradient.to}
+        to={gradient.from}
         style={{
-          flexDirection: 'row',
+          width: 60,
+          height: 60,
+          borderRadius: 20,
           alignItems: 'center',
-          gap: spacing.sm + 2,
-          height: 46,
-          marginTop: spacing.sm,
-          paddingHorizontal: spacing.md + 2,
-          borderRadius: radius.md,
-          backgroundColor: tints.sunken,
+          justifyContent: 'center',
         }}
       >
-        <Search size={18} color={colors.textMuted} strokeWidth={1.8} />
-        <AppText tone="muted">Search for products</AppText>
-      </Pressable>
-    </View>
+        <Icon size={26} color="#FFFFFF" strokeWidth={1.8} />
+      </GradientView>
+      <AppText variant="caption" weight="600" align="center" numberOfLines={1}>
+        {label}
+      </AppText>
+    </PressableScale>
+  );
+}
+
+/** Fills the gap beside an odd last product. */
+function BrowseTile({ onPress }: { onPress: () => void }) {
+  const { tints, radius, spacing } = useTheme();
+  return (
+    <PressableScale
+      onPress={onPress}
+      accessibilityLabel="Browse the whole shop"
+      style={{ flexGrow: 1 }}
+    >
+      <GradientView
+        from={tints.heroTo}
+        to={tints.heroFrom}
+        style={{
+          flexGrow: 1,
+          minHeight: 180,
+          borderRadius: radius.lg,
+          padding: spacing.lg,
+          justifyContent: 'space-between',
+        }}
+      >
+        <ShoppingBag size={30} color="#FFFFFF" strokeWidth={1.6} />
+        <View style={{ gap: spacing.md }}>
+          <AppText variant="h2" style={{ color: '#FFFFFF' }}>
+            Browse the whole shop
+          </AppText>
+          <View
+            style={{
+              width: 40,
+              height: 40,
+              borderRadius: radius.full,
+              backgroundColor: '#FFFFFF',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <ArrowRight size={20} color={tints.heroTo} />
+          </View>
+        </View>
+      </GradientView>
+    </PressableScale>
   );
 }
 
@@ -100,19 +190,19 @@ function HomeSkeleton() {
   const { spacing, radius } = useTheme();
   return (
     <View style={{ paddingHorizontal: spacing.lg, gap: spacing.xl }}>
-      <View style={{ flexDirection: 'row', gap: spacing.md, overflow: 'hidden' }}>
-        {Array.from({ length: 5 }, (_, i) => (
-          <Skeleton key={i} width={72} height={72} round />
+      <Skeleton height={200} style={{ borderRadius: radius.lg + 4 }} />
+      <View style={{ flexDirection: 'row', justifyContent: 'space-around' }}>
+        {[0, 1, 2, 3].map((i) => (
+          <Skeleton key={i} width={60} height={60} style={{ borderRadius: 20 }} />
         ))}
       </View>
-      <Skeleton height={196} style={{ borderRadius: radius.lg }} />
       <ProductGridSkeleton count={4} />
     </View>
   );
 }
 
 export function HomeScreen() {
-  const { store, tints, spacing } = useTheme();
+  const { colors, mode, store, tints, spacing } = useTheme();
   const push = useNavStore((s) => s.push);
   const openTab = useNavStore((s) => s.openTab);
   const { products, categories, status, load } = useCatalogStore();
@@ -141,50 +231,38 @@ export function HomeScreen() {
   );
   const shelves = filledCategories.filter(({ items }) => items.length >= 3);
 
-  // There is no banner feed in the API, so the hero slides are made from the live catalogue.
-  const banners: Banner[] = [];
-  if (products.length > 0) {
-    const newest = products.find((p) => galleryImages(p).length > 0) ?? products[0];
-    banners.push({
-      id: 'new',
-      title: 'Fresh finds, just landed',
-      subtitle: store?.tagline || 'The latest from our shelves',
-      cta: 'Shop new in',
-      imageUrl: galleryImages(newest)[0],
-      imageTitle: newest.title,
-      from: tints.heroFrom,
-      to: tints.heroTo,
-      onPress: () => push({ name: 'listing', title: 'New in' }),
+  const banners = useMemo<Banner[]>(() => {
+    const slides: Array<Omit<Banner, 'from' | 'to'>> = [];
+    if (deals.length >= 2) {
+      slides.push({
+        id: 'deals',
+        title: `Up to ${summarize(deals[0]).discount}% off`,
+        subtitle: `${deals.length} items marked down`,
+        cta: 'See offers',
+        imageUrl: galleryImages(deals[0])[0],
+        imageTitle: deals[0].title,
+        onPress: () => push({ name: 'listing', title: 'Offers', minDiscount: 1 }),
+      });
+    }
+    // Products with a photo make the better banners, so they go first.
+    const inStock = products.filter((p) => summarize(p).stock > 0);
+    const photographed = inStock.filter((p) => galleryImages(p).length > 0);
+    const rest = inStock.filter((p) => galleryImages(p).length === 0);
+    [...photographed, ...rest].slice(0, MAX_BANNERS - slides.length).forEach((product) => {
+      const info = summarize(product);
+      const price = `${info.hasPriceRange ? 'From ' : ''}${formatMoney(info.price, store)}`;
+      slides.push({
+        id: product._id,
+        title: product.title,
+        subtitle: info.discount > 0 ? `${price}, ${info.discount}% off` : price,
+        cta: 'Shop now',
+        imageUrl: galleryImages(product)[0],
+        imageTitle: product.title,
+        onPress: () => push({ name: 'product', product }),
+      });
     });
-  }
-  if (deals.length > 0) {
-    const warm = mix(tints.heroTo, '#8A3D00', 0.6);
-    banners.push({
-      id: 'deals',
-      title: `Up to ${summarize(deals[0]).discount}% off`,
-      subtitle: 'Marked down right now',
-      cta: 'See offers',
-      imageUrl: galleryImages(deals[0])[0],
-      imageTitle: deals[0].title,
-      from: mix(warm, '#14081C', 0.5),
-      to: warm,
-      onPress: () => push({ name: 'listing', title: 'Offers', minDiscount: 1 }),
-    });
-  }
-  shelves.slice(0, 2).forEach(({ category, items }, i) => {
-    const cool = mix(tints.heroTo, i === 0 ? '#123B5C' : '#0F4A3C', 0.85);
-    banners.push({
-      id: category._id,
-      title: `The ${category.name} edit`,
-      subtitle: 'Picked from the collection',
-      cta: 'Explore',
-      imageUrl: category.imageUrl || galleryImages(items[0])[0],
-      imageTitle: items[0].title,
-      from: mix(cool, '#0B0A14', 0.5),
-      to: cool,
-      onPress: () => push({ name: 'listing', title: category.name, categoryId: category._id }),
-    });
-  });
+    return slides.map((slide, i) => ({ ...slide, ...BANNER_COLORS[i % BANNER_COLORS.length] }));
+  }, [deals, products, push, store]);
 
   const showShelves = products.length >= SHELF_MIN_CATALOG;
   const viewed = recentlyViewed.filter((v) => products.some((p) => p._id === v._id));
@@ -205,16 +283,60 @@ export function HomeScreen() {
   } else {
     body = (
       <>
-        {filledCategories.length > 0 ? (
-          <CategoryStrip categories={filledCategories.map((c) => c.category)} products={products} />
-        ) : null}
+        {banners.length > 0 ? <BannerCarousel banners={banners} /> : null}
 
-        <BannerCarousel banners={banners} />
+        <View style={{ flexDirection: 'row', paddingHorizontal: spacing.md }}>
+          <Shortcut
+            icon={Sparkles}
+            label="New in"
+            gradient={VIVID.violet}
+            onPress={() => push({ name: 'listing', title: 'New in' })}
+          />
+          {deals.length > 0 ? (
+            <Shortcut
+              icon={BadgePercent}
+              label="Offers"
+              gradient={VIVID.orange}
+              onPress={() => push({ name: 'listing', title: 'Offers', minDiscount: 1 })}
+            />
+          ) : (
+            <Shortcut
+              icon={ShoppingBag}
+              label="Shop all"
+              gradient={VIVID.orange}
+              onPress={() => openTab('shop')}
+            />
+          )}
+          <Shortcut
+            icon={Package}
+            label="Orders"
+            gradient={VIVID.teal}
+            onPress={() => push({ name: 'orders' })}
+          />
+          <Shortcut
+            icon={Heart}
+            label="Wishlist"
+            gradient={{ from: tints.heroFrom, to: tints.heroTo }}
+            onPress={() => openTab('wishlist')}
+          />
+        </View>
+
+        {filledCategories.length > 0 ? (
+          <View style={{ gap: spacing.md }}>
+            <View style={{ paddingHorizontal: spacing.lg }}>
+              <SectionHeader title="Shop by category" />
+            </View>
+            <CategoryStrip
+              categories={filledCategories.map((c) => c.category)}
+              products={products}
+            />
+          </View>
+        ) : null}
 
         {showShelves && deals.length >= 2 ? (
           <View
             style={{
-              backgroundColor: tints.accentSoft,
+              backgroundColor: mix(colors.background, colors.accent, 0.2),
               paddingVertical: spacing.xl,
               gap: spacing.md,
             }}
@@ -232,19 +354,19 @@ export function HomeScreen() {
 
         {showShelves
           ? shelves.slice(0, 3).map(({ category, items }) => (
-              <View key={category._id} style={{ gap: spacing.md }}>
-                <View style={{ paddingHorizontal: spacing.lg }}>
-                  <SectionHeader
-                    title={category.name}
-                    actionLabel="See all"
-                    onAction={() =>
-                      push({ name: 'listing', title: category.name, categoryId: category._id })
-                    }
-                  />
-                </View>
-                <ProductRail products={items.slice(0, 8)} />
+            <View key={category._id} style={{ gap: spacing.md }}>
+              <View style={{ paddingHorizontal: spacing.lg }}>
+                <SectionHeader
+                  title={category.name}
+                  actionLabel="See all"
+                  onAction={() =>
+                    push({ name: 'listing', title: category.name, categoryId: category._id })
+                  }
+                />
               </View>
-            ))
+              <ProductRail products={items.slice(0, 8)} />
+            </View>
+          ))
           : null}
 
         {showShelves && viewed.length >= 2 ? (
@@ -256,9 +378,28 @@ export function HomeScreen() {
           </View>
         ) : null}
 
-        <View style={{ paddingHorizontal: spacing.lg, gap: spacing.md }}>
-          <SectionHeader title={showShelves ? 'New arrivals' : 'Shop everything'} />
-          <ProductGrid products={products.slice(0, GRID_LIMIT)} />
+        {/* Runs to the bottom of the page, so the white cards stand on colour. */}
+        <View
+          style={{
+            flexGrow: 1,
+            paddingHorizontal: spacing.lg,
+            paddingTop: spacing.xl,
+            paddingBottom: spacing.xxl,
+            gap: spacing.lg,
+            borderTopLeftRadius: 28,
+            borderTopRightRadius: 28,
+            backgroundColor: mix(colors.background, colors.primary, mode === 'dark' ? 0.14 : 0.16),
+          }}
+        >
+          <SectionHeader
+            title={showShelves ? 'New arrivals' : 'Picked for you'}
+            actionLabel="See all"
+            onAction={() => openTab('shop')}
+          />
+          <ProductGrid
+            products={products.slice(0, GRID_LIMIT)}
+            filler={<BrowseTile onPress={() => openTab('shop')} />}
+          />
           {products.length > GRID_LIMIT ? (
             <AppButton
               label="Browse all products"
@@ -281,7 +422,8 @@ export function HomeScreen() {
       onRefresh={async () => {
         await Promise.all([load(), loadOrders()]);
       }}
-      contentContainerStyle={{ paddingVertical: spacing.lg, gap: spacing.xl }}
+      style={{ backgroundColor: mix(colors.background, colors.primary, 0.05) }}
+      contentContainerStyle={{ paddingTop: spacing.lg, gap: spacing.xl }}
     >
       {body}
     </AppScreen>

@@ -1,11 +1,11 @@
 import { StoreConfig } from '../types/platform';
 
 export function formatMoney(amount: number, store: StoreConfig | null): string {
-  const symbol = store?.currencySymbol || '$';
+  const symbol = store?.currencySymbol || '₹';
   const digits = Number.isInteger(amount) ? 0 : 2;
   const options = { minimumFractionDigits: digits, maximumFractionDigits: digits };
   try {
-    return `${symbol}${amount.toLocaleString(store?.locale || 'en-US', options)}`;
+    return `${symbol}${amount.toLocaleString(store?.locale || 'en-IN', options)}`;
   } catch {
     // The store locale is free text, so it may not be a valid language tag.
     return `${symbol}${amount.toFixed(digits)}`;

@@ -106,13 +106,23 @@ export function useProductGrid() {
   };
 }
 
-export function ProductGrid({ products }: { products: Product[] }) {
-  const { gap, cardWidth } = useProductGrid();
+export function ProductGrid({
+  products,
+  filler,
+}: {
+  products: Product[];
+  /** Takes the empty place when the last row is short. */
+  filler?: React.ReactNode;
+}) {
+  const { columns, gap, cardWidth } = useProductGrid();
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap }}>
       {products.map((product) => (
         <ProductCard key={product._id} product={product} width={cardWidth} />
       ))}
+      {filler && products.length % columns !== 0 ? (
+        <View style={{ width: cardWidth }}>{filler}</View>
+      ) : null}
     </View>
   );
 }

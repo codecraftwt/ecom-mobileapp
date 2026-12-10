@@ -1,14 +1,16 @@
 import { Heart } from 'lucide-react-native';
 import React, { useEffect, useState } from 'react';
-import { ProductGrid } from '../../components/commerce';
+import { ProductGrid, Suggestions } from '../../components/commerce';
 import { AppScreen, EmptyState, ScreenHeader } from '../../components/ui';
 import { useNavStore } from '../../navigation/useNavStore';
 import { fetchProduct, useCatalogStore } from '../../stores/useCatalogStore';
 import { useShopper } from '../../stores/useShopperStore';
+import { useTheme } from '../../theme/ThemeProvider';
 import { Product } from '../../types/platform';
 import { plural } from '../../utils/format';
 
 export function WishlistScreen() {
+  const { spacing } = useTheme();
   const openTab = useNavStore((s) => s.openTab);
   const wishlist = useShopper((s) => s.wishlist);
   const catalog = useCatalogStore((s) => s.products);
@@ -51,6 +53,7 @@ export function WishlistScreen() {
           subtitle={products.length > 0 ? plural(products.length, 'item') : undefined}
         />
       }
+      contentContainerStyle={{ gap: spacing.md }}
     >
       {products.length === 0 ? (
         <EmptyState
@@ -63,6 +66,10 @@ export function WishlistScreen() {
       ) : (
         <ProductGrid products={products} />
       )}
+      <Suggestions
+        title={products.length > 0 ? 'You might also like' : 'Start with these'}
+        excludeIds={wishlist.map((p) => p._id)}
+      />
     </AppScreen>
   );
 }

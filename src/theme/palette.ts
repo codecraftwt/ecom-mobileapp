@@ -103,7 +103,17 @@ export function resolveColors(
   return resolved;
 }
 
+/** Fixed gradients that carry white text, for accents beside the brand colour. */
+export const VIVID = {
+  violet: { from: '#34165F', to: '#7A3FC4' },
+  teal: { from: '#063F45', to: '#0F766E' },
+  orange: { from: '#6B230A', to: '#B34C14' },
+  blue: { from: '#12296B', to: '#2B5FC2' },
+};
+
 export interface ThemeTints {
+  /** Page background with a wash of the brand colour, so white cards stand out. */
+  canvas: string;
   primarySoft: string;
   accentSoft: string;
   successSoft: string;
@@ -138,6 +148,7 @@ export function buildTints(
   const heroTo = darkenForWhiteText(lightPrimary);
 
   return {
+    canvas: mix(colors.background, colors.primary, mode === 'dark' ? 0.05 : 0.09),
     primarySoft: onSurface(colors.primary),
     accentSoft: onSurface(colors.accent),
     successSoft: onSurface(colors.success),

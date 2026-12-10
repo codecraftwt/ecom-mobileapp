@@ -33,6 +33,21 @@ const PLACEHOLDER_ICONS: Array<[RegExp, LucideIcon]> = [
   [/bag|purse|wallet/i, ShoppingBag],
 ];
 
+// Products without a photo each get their own colour, so a bare catalogue still looks lively.
+const PLACEHOLDER_HUES = [
+  '#7A3FC4',
+  '#0F8A80',
+  '#D2601A',
+  '#2F6FD0',
+  '#C92A6B',
+];
+
+function placeholderHue(title: string): string {
+  let sum = 0;
+  for (let i = 0; i < title.length; i += 1) sum += title.charCodeAt(i);
+  return PLACEHOLDER_HUES[sum % PLACEHOLDER_HUES.length];
+}
+
 /** Product photo that fades in, with a drawn stand-in when it is missing or fails to load. */
 export function ProductImage({
   uri,
@@ -47,20 +62,23 @@ export function ProductImage({
   iconSize?: number;
   style?: StyleProp<ViewStyle>;
 }) {
-  const { colors, tints } = useTheme();
+  const { colors, mode, tints } = useTheme();
   const [failed, setFailed] = useState(false);
   const opacity = useRef(new Animated.Value(0)).current;
 
   useEffect(() => setFailed(false), [uri]);
 
+  const hue = placeholderHue(title);
+  const placeholder = mix(colors.surface, hue, 0.22);
   const showPhoto = Boolean(uri) && !failed;
-  const Icon = PLACEHOLDER_ICONS.find(([pattern]) => pattern.test(title))?.[1] ?? Package;
+  const Icon =
+    PLACEHOLDER_ICONS.find(([pattern]) => pattern.test(title))?.[1] ?? Package;
 
   return (
     <View
       style={[
         styles.frame,
-        { backgroundColor: showPhoto ? tints.sunken : tints.primarySoft },
+        { backgroundColor: showPhoto ? tints.sunken : placeholder },
         style,
       ]}
     >
@@ -70,7 +88,11 @@ export function ProductImage({
           resizeMode={resizeMode}
           accessibilityLabel={title}
           onLoad={() =>
-            Animated.timing(opacity, { toValue: 1, duration: 220, useNativeDriver: true }).start()
+            Animated.timing(opacity, {
+              toValue: 1,
+              duration: 220,
+              useNativeDriver: true,
+            }).start()
           }
           onError={() => setFailed(true)}
           style={[StyleSheet.absoluteFill, { opacity }]}
@@ -78,8 +100,8 @@ export function ProductImage({
       ) : (
         <Icon
           size={iconSize}
-          color={mix(tints.primarySoft, colors.primary, 0.55)}
-          strokeWidth={1.2}
+          color={mix(hue, '#FFFFFF', mode === 'dark' ? 0.4 : 0)}
+          strokeWidth={1.4}
         />
       )}
     </View>

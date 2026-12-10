@@ -1,7 +1,7 @@
-import { Heart, ShoppingBag, Trash2 } from 'lucide-react-native';
+import { Heart, ShoppingBag, Trash2, Truck } from 'lucide-react-native';
 import React, { useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { PriceRow, PriceSummary, ProductImage } from '../../components/commerce';
+import { PriceRow, PriceSummary, ProductImage, Suggestions } from '../../components/commerce';
 import {
   AppButton,
   AppCard,
@@ -10,6 +10,7 @@ import {
   ConfirmSheet,
   EmptyState,
   ErrorState,
+  GradientView,
   IconButton,
   QuantityStepper,
   ScreenHeader,
@@ -21,6 +22,7 @@ import { cartKey, selectCartCount, useCartStore } from '../../stores/useCartStor
 import { fetchProduct, useCatalogStore } from '../../stores/useCatalogStore';
 import { useShopper, useShopperStore } from '../../stores/useShopperStore';
 import { toast } from '../../stores/useToastStore';
+import { VIVID } from '../../theme/palette';
 import { useTheme } from '../../theme/ThemeProvider';
 import { CartItem } from '../../types/platform';
 import { errorMessage } from '../../utils/errors';
@@ -92,7 +94,9 @@ function BagLine({ item }: { item: CartItem }) {
         />
       </Pressable>
       <View style={{ flex: 1, paddingVertical: spacing.md, paddingRight: spacing.md, gap: 4 }}>
-        <AppText numberOfLines={2}>{item.title}</AppText>
+        <AppText weight="600" numberOfLines={2}>
+          {item.title}
+        </AppText>
         {item.variantTitle !== 'Default' ? (
           <AppText variant="caption" tone="muted">
             {item.variantTitle}
@@ -134,8 +138,8 @@ function BagLine({ item }: { item: CartItem }) {
             accessibilityLabel={`Move ${item.title} to wishlist`}
             style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}
           >
-            <Heart size={15} color={colors.textMuted} />
-            <AppText variant="caption" tone="muted">
+            <Heart size={15} color={colors.primary} />
+            <AppText variant="caption" weight="600" tone="primary">
               Save for later
             </AppText>
           </Pressable>
@@ -146,7 +150,7 @@ function BagLine({ item }: { item: CartItem }) {
 }
 
 export function CartScreen() {
-  const { store, spacing } = useTheme();
+  const { store, radius, spacing } = useTheme();
   const push = useNavStore((s) => s.push);
   const openTab = useNavStore((s) => s.openTab);
   const { items, subtotal, status, load, clear } = useCartStore();
@@ -171,17 +175,37 @@ export function CartScreen() {
     body = <SkeletonList rows={3} />;
   } else if (items.length === 0) {
     body = (
-      <EmptyState
-        icon={ShoppingBag}
-        title="Your bag is empty"
-        message="Things you add will wait for you here."
-        actionLabel="Start shopping"
-        onAction={() => openTab('shop')}
-      />
+      <>
+        <EmptyState
+          icon={ShoppingBag}
+          title="Your bag is empty"
+          message="Things you add will wait for you here."
+          actionLabel="Start shopping"
+          onAction={() => openTab('shop')}
+        />
+        <Suggestions title="Start with these" />
+      </>
     );
   } else {
     body = (
       <>
+        <GradientView
+          from={VIVID.teal.from}
+          to={VIVID.teal.to}
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: spacing.md,
+            paddingHorizontal: spacing.lg,
+            paddingVertical: spacing.md,
+            borderRadius: radius.lg,
+          }}
+        >
+          <Truck size={22} color="#FFFFFF" strokeWidth={1.8} />
+          <AppText weight="600" style={{ flex: 1, color: '#FFFFFF' }}>
+            Delivery is free on this order
+          </AppText>
+        </GradientView>
         {items.map((item) => (
           <BagLine key={cartKey(item.productId, item.sku)} item={item} />
         ))}
@@ -201,6 +225,7 @@ export function CartScreen() {
             total={subtotal}
           />
         </AppCard>
+        <Suggestions title="You might also like" excludeIds={items.map((i) => i.productId)} />
       </>
     );
   }
@@ -218,6 +243,7 @@ export function CartScreen() {
               <IconButton
                 icon={Trash2}
                 size={20}
+                color="#FFFFFF"
                 label="Empty bag"
                 onPress={() => setConfirmClear(true)}
               />

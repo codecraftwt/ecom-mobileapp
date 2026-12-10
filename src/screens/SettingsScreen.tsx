@@ -7,7 +7,7 @@ import { toast } from '../stores/useToastStore';
 import { useTheme } from '../theme/ThemeProvider';
 
 export function SettingsScreen() {
-  const { colors, tints, mode, toggleMode, refreshConfig, spacing, radius } = useTheme();
+  const { tints, mode, toggleMode, refreshConfig, spacing, radius } = useTheme();
   const user = useAuthStore((s) => s.user);
   const logout = useAuthStore((s) => s.logout);
   const [confirmLogout, setConfirmLogout] = useState(false);

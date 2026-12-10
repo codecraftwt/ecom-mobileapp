@@ -52,13 +52,13 @@ export function AppScreen({
   style,
   contentContainerStyle,
 }: AppScreenProps) {
-  const { colors, spacing } = useTheme();
+  const { tints, spacing } = useTheme();
   const basePadding = padded ? spacing.lg : 0;
   const refreshControl = useRefresh(onRefresh ?? noRefresh);
 
   return (
     <KeyboardAvoidingView
-      style={[{ flex: 1, backgroundColor: colors.background }, style]}
+      style={[{ flex: 1, backgroundColor: tints.canvas }, style]}
       behavior="padding"
     >
       {header}
