@@ -1,47 +1,34 @@
 import { Eye, EyeOff, type LucideIcon } from 'lucide-react-native';
-import React, { useState } from 'react';
-import {
-  StyleProp,
-  TextInput,
-  TextInputProps,
-  TouchableOpacity,
-  View,
-  ViewStyle,
-} from 'react-native';
+import React, { forwardRef, useState } from 'react';
+import { Pressable, StyleProp, TextInput, TextInputProps, View, ViewStyle } from 'react-native';
 import { useTheme } from '../../theme/ThemeProvider';
 import { AppText } from './AppText';
 
 interface AppInputProps extends TextInputProps {
   label?: string;
   error?: string;
+  hint?: string;
   icon?: LucideIcon;
   containerStyle?: StyleProp<ViewStyle>;
   isPassword?: boolean;
 }
 
-export function AppInput({
-  label,
-  error,
-  icon: Icon,
-  containerStyle,
-  isPassword = false,
-  style,
-  ...rest
-}: AppInputProps) {
-  const { colors, radius, spacing, typography } = useTheme();
+export type AppInputRef = React.ComponentRef<typeof TextInput>;
+
+export const AppInput = forwardRef<AppInputRef, AppInputProps>(function AppInputField(
+  { label, error, hint, icon: Icon, containerStyle, isPassword = false, style, ...rest },
+  ref,
+) {
+  const { colors, tints, radius, spacing, typography } = useTheme();
   const [focused, setFocused] = useState(false);
   const [hidden, setHidden] = useState(isPassword);
 
-  const borderColor = error
-    ? colors.error
-    : focused
-      ? colors.primary
-      : colors.border;
+  const borderColor = error ? colors.error : focused ? colors.primary : colors.border;
 
   return (
-    <View style={[{ marginBottom: spacing.md }, containerStyle]}>
+    <View style={[{ marginBottom: spacing.lg }, containerStyle]}>
       {label ? (
-        <AppText variant="bodySm" weight="600" style={{ marginBottom: spacing.xs }}>
+        <AppText variant="bodySm" weight="600" style={{ marginBottom: 6 }}>
           {label}
         </AppText>
       ) : null}
@@ -50,20 +37,27 @@ export function AppInput({
         style={{
           flexDirection: 'row',
           alignItems: 'center',
-          borderWidth: 1,
+          minHeight: 50,
+          borderWidth: 1.5,
           borderColor,
           borderRadius: radius.md,
-          backgroundColor: colors.surface,
+          backgroundColor: error ? tints.errorSoft : colors.surface,
           paddingHorizontal: spacing.md,
-          gap: spacing.sm,
+          gap: spacing.sm + 2,
         }}
       >
-        {Icon ? <Icon size={17} color={focused ? colors.primary : colors.textMuted} /> : null}
+        {Icon ? (
+          <Icon size={18} color={focused ? colors.primary : colors.textMuted} strokeWidth={1.8} />
+        ) : null}
 
         <TextInput
+          accessibilityLabel={label ?? rest.placeholder}
+          maxFontSizeMultiplier={1.35}
           {...rest}
+          ref={ref}
           secureTextEntry={isPassword ? hidden : rest.secureTextEntry}
           placeholderTextColor={colors.textMuted}
+          selectionColor={colors.primary}
           onFocus={(e) => {
             setFocused(true);
             rest.onFocus?.(e);
@@ -73,35 +67,38 @@ export function AppInput({
             rest.onBlur?.(e);
           }}
           style={[
-            typography.body,
-            {
-              flex: 1,
-              color: colors.text,
-              paddingVertical: 11,
-            },
+            typography.input,
+            { flex: 1, color: colors.text, paddingVertical: 10 },
             style,
           ]}
         />
 
         {isPassword ? (
-          <TouchableOpacity
+          <Pressable
             onPress={() => setHidden((v) => !v)}
-            style={{ paddingLeft: spacing.xs, paddingVertical: spacing.xs }}
+            hitSlop={12}
+            accessibilityRole="button"
+            accessibilityLabel={hidden ? 'Show password' : 'Hide password'}
           >
             {hidden ? (
-              <Eye size={18} color={colors.textMuted} />
+              <Eye size={19} color={colors.textMuted} />
             ) : (
-              <EyeOff size={18} color={colors.primary} />
+              <EyeOff size={19} color={colors.textMuted} />
             )}
-          </TouchableOpacity>
+          </Pressable>
         ) : null}
       </View>
 
-      {error ? (
-        <AppText variant="caption" tone="error" style={{ marginTop: spacing.xs }}>
-          {error}
+      {error || hint ? (
+        <AppText
+          variant="caption"
+          tone={error ? 'error' : 'muted'}
+          accessibilityLiveRegion={error ? 'polite' : 'none'}
+          style={{ marginTop: 6 }}
+        >
+          {error || hint}
         </AppText>
       ) : null}
     </View>
   );
-}
+});

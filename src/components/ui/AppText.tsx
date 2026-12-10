@@ -2,7 +2,7 @@ import React from 'react';
 import { StyleProp, Text, TextProps, TextStyle } from 'react-native';
 import { useTheme } from '../../theme/ThemeProvider';
 
-type TextVariant = 'display' | 'h1' | 'h2' | 'h3' | 'body' | 'bodySm' | 'caption' | 'button';
+type TextVariant = 'editorial' | 'display' | 'h1' | 'h2' | 'h3' | 'body' | 'bodySm' | 'caption' | 'button';
 type TextTone = 'text' | 'muted' | 'primary' | 'primaryForeground' | 'success' | 'warning' | 'error' | 'accent';
 
 interface AppTextProps extends TextProps {
@@ -36,7 +36,7 @@ export function AppText({
   };
 
   // Map weight to the actual bundled .ttf font file so Android renders crisp weights
-  const isHeading = variant === 'display' || variant === 'h1' || variant === 'h2' || variant === 'h3';
+  const isHeading = ['display', 'h1', 'h2', 'h3'].includes(variant);
   const fontSet = isHeading ? typography.headingFonts : typography.fonts;
   const weightFontFamily =
     weight === '700' || weight === '800'
@@ -47,8 +47,15 @@ export function AppText({
           ? fontSet.regular
           : undefined;
 
+  // Intrepid's space glyph is about twice as wide as it should be at headline sizes.
+  const tightenSpaces =
+    variant === 'editorial' &&
+    typography.editorial.fontFamily === 'Intrepid' &&
+    typeof children === 'string';
+
   return (
     <Text
+      maxFontSizeMultiplier={1.35}
       style={[
         typography[variant],
         { color: colorMap[tone] },
@@ -58,7 +65,7 @@ export function AppText({
       ]}
       {...rest}
     >
-      {children}
+      {tightenSpaces ? children.replace(/ /g, '\u2005') : children}
     </Text>
   );
 }

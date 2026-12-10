@@ -1,0 +1,81 @@
+import { ChevronRight, type LucideIcon } from 'lucide-react-native';
+import React from 'react';
+import { Pressable, Switch, View } from 'react-native';
+import { useTheme } from '../../theme/ThemeProvider';
+import { AppText } from './AppText';
+
+export function ListRow({
+  icon: Icon,
+  title,
+  subtitle,
+  tone = 'text',
+  trailing,
+  checked,
+  last = false,
+  onPress,
+}: {
+  icon: LucideIcon;
+  title: string;
+  subtitle?: string;
+  tone?: 'text' | 'error';
+  trailing?: React.ReactNode;
+  /** Makes the whole row an on/off switch; `onPress` flips it. */
+  checked?: boolean;
+  last?: boolean;
+  onPress?: () => void;
+}) {
+  const { colors, tints, spacing } = useTheme();
+  const isSwitch = checked !== undefined;
+  const showChevron = onPress && tone !== 'error' && !isSwitch;
+
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={!onPress}
+      accessibilityRole={isSwitch ? 'switch' : onPress ? 'button' : undefined}
+      accessibilityState={isSwitch ? { checked } : undefined}
+      accessibilityLabel={subtitle ? `${title}, ${subtitle}` : title}
+      style={({ pressed }) => ({
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: spacing.lg,
+        paddingLeft: spacing.lg,
+        backgroundColor: pressed ? tints.sunken : 'transparent',
+      })}
+    >
+      <Icon size={20} color={tone === 'error' ? colors.error : colors.text} strokeWidth={1.7} />
+      <View
+        style={{
+          flex: 1,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: spacing.sm,
+          minHeight: 60,
+          paddingVertical: spacing.md,
+          paddingRight: spacing.lg,
+          borderBottomWidth: last ? 0 : 1,
+          borderBottomColor: colors.border,
+        }}
+      >
+        <View style={{ flex: 1 }}>
+          <AppText tone={tone}>{title}</AppText>
+          {subtitle ? (
+            <AppText variant="caption" tone="muted" numberOfLines={1} style={{ marginTop: 1 }}>
+              {subtitle}
+            </AppText>
+          ) : null}
+        </View>
+        {isSwitch ? (
+          <View pointerEvents="none" importantForAccessibility="no-hide-descendants">
+            <Switch
+              value={checked}
+              trackColor={{ true: colors.primary, false: colors.border }}
+              thumbColor="#FFFFFF"
+            />
+          </View>
+        ) : null}
+        {trailing ?? (showChevron ? <ChevronRight size={18} color={colors.textMuted} /> : null)}
+      </View>
+    </Pressable>
+  );
+}

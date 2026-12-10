@@ -1,292 +1,266 @@
-import { CheckCircle2, MapPin, Minus, Plus, ShoppingCart, Tag } from 'lucide-react-native';
-import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, TouchableOpacity, View } from 'react-native';
+import { Heart, ShoppingBag, Trash2 } from 'lucide-react-native';
+import React, { useState } from 'react';
+import { Pressable, View } from 'react-native';
+import { PriceRow, PriceSummary, ProductImage } from '../../components/commerce';
 import {
   AppButton,
   AppCard,
-  AppInput,
   AppScreen,
   AppText,
+  ConfirmSheet,
   EmptyState,
+  ErrorState,
+  IconButton,
+  QuantityStepper,
+  ScreenHeader,
+  SkeletonList,
+  StickyFooter,
 } from '../../components/ui';
-import { ApiClientError, apiFetch } from '../../services/api';
-import { useAuthStore } from '../../stores/useAuthStore';
+import { useNavStore } from '../../navigation/useNavStore';
+import { cartKey, selectCartCount, useCartStore } from '../../stores/useCartStore';
+import { fetchProduct, useCatalogStore } from '../../stores/useCatalogStore';
+import { useShopper, useShopperStore } from '../../stores/useShopperStore';
+import { toast } from '../../stores/useToastStore';
 import { useTheme } from '../../theme/ThemeProvider';
+import { CartItem } from '../../types/platform';
+import { errorMessage } from '../../utils/errors';
+import { formatMoney, plural } from '../../utils/format';
+import { discountPercent } from '../../utils/product';
 
-interface CartItem {
-  productId: string;
-  title: string;
-  sku: string;
-  variantTitle: string;
-  price: number;
-  quantity: number;
-  subtotal: number;
-}
+function BagLine({ item }: { item: CartItem }) {
+  const { colors, radius, spacing } = useTheme();
+  const push = useNavStore((s) => s.push);
+  const pendingKey = useCartStore((s) => s.pendingKey);
+  const setQuantity = useCartStore((s) => s.setQuantity);
+  const product = useCatalogStore((s) => s.products.find((p) => p._id === item.productId));
+  const saved = useShopper((s) => s.wishlist.some((p) => p._id === item.productId));
+  const toggleWishlist = useShopperStore((s) => s.toggleWishlist);
 
-export function CartScreen({ onOrderPlaced }: { onOrderPlaced: () => void }) {
-  const { colors, store, spacing, radius } = useTheme();
-  const user = useAuthStore((s) => s.user);
-  const currency = store?.currencySymbol || '$';
+  const variant = product?.variants.find((v) => v.sku === item.sku);
+  const overStock = item.stockQty !== undefined && item.quantity > item.stockQty;
 
-  const [items, setItems] = useState<CartItem[]>([]);
-  const [subtotal, setSubtotal] = useState(0);
-  const [loading, setLoading] = useState(false);
-  const [checkingOut, setCheckingOut] = useState(false);
-
-  const [couponCode, setCouponCode] = useState('');
-  const [paymentMethod, setPaymentMethod] = useState<'cod' | 'stripe' | 'razorpay'>('cod');
-  const [line1, setLine1] = useState('123 Main Street');
-  const [city, setCity] = useState('Austin');
-  const [stateName, setStateName] = useState('TX');
-  const [postalCode, setPostalCode] = useState('78701');
-  const [country, setCountry] = useState('US');
-
-  const loadCart = useCallback(async () => {
-    setLoading(true);
+  async function changeQuantity(next: number) {
     try {
-      const res = await apiFetch<{
-        success: boolean;
-        data: { items: CartItem[]; subtotal: number };
-      }>('/storefront/cart');
-      setItems(res.data.items);
-      setSubtotal(res.data.subtotal);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void loadCart();
-  }, [loadCart]);
-
-  async function updateQty(item: CartItem, nextQty: number) {
-    try {
-      const res = await apiFetch<{
-        success: boolean;
-        data: { items: CartItem[]; subtotal: number };
-      }>('/storefront/cart', {
-        method: 'PUT',
-        body: JSON.stringify({
-          productId: item.productId,
-          sku: item.sku,
-          quantity: Math.max(0, nextQty),
-        }),
-      });
-      setItems(res.data.items);
-      setSubtotal(res.data.subtotal);
+      await setQuantity(item.productId, item.sku, next);
+      if (next === 0) {
+        toast.success('Removed from your bag', {
+          label: 'Undo',
+          onPress: () => {
+            setQuantity(item.productId, item.sku, item.quantity).catch((err) =>
+              toast.error(errorMessage(err)),
+            );
+          },
+        });
+      }
     } catch (err) {
-      Alert.alert('Error', err instanceof ApiClientError ? err.message : 'Unable to update cart');
+      toast.error(errorMessage(err));
     }
   }
 
-  async function placeOrder() {
-    setCheckingOut(true);
+  async function moveToWishlist() {
     try {
-      const res = await apiFetch<{ success: boolean; data: { orderNumber: string } }>(
-        '/storefront/checkout',
-        {
-          method: 'POST',
-          body: JSON.stringify({
-            shippingAddress: {
-              name: user?.name || 'Customer',
-              line1,
-              city,
-              state: stateName,
-              postalCode,
-              country,
-            },
-            paymentMethod,
-            couponCode: couponCode.trim() || undefined,
-          }),
-        },
-      );
-      Alert.alert('Order Placed!', `Order ${res.data.orderNumber} has been confirmed.`);
-      setItems([]);
-      setSubtotal(0);
-      onOrderPlaced();
+      const full = product ?? (await fetchProduct(item.productId));
+      await setQuantity(item.productId, item.sku, 0);
+      if (!saved) toggleWishlist(full);
+      toast.success('Moved to your wishlist');
     } catch (err) {
-      Alert.alert('Checkout Failed', err instanceof ApiClientError ? err.message : 'Try again');
-    } finally {
-      setCheckingOut(false);
+      toast.error(errorMessage(err));
     }
   }
 
-  if (loading) {
-    return (
-      <AppScreen>
-        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-          <ActivityIndicator color={colors.primary} />
-        </View>
-      </AppScreen>
-    );
-  }
-
-  if (items.length === 0) {
-    return (
-      <AppScreen>
-        <EmptyState
-          icon={ShoppingCart}
-          title="Your cart is empty"
-          message="Explore the Shop tab to add products to your cart."
-        />
-      </AppScreen>
-    );
+  async function openProduct() {
+    try {
+      push({ name: 'product', product: product ?? (await fetchProduct(item.productId)) });
+    } catch (err) {
+      toast.error(errorMessage(err));
+    }
   }
 
   return (
-    <AppScreen scroll contentContainerStyle={{ gap: spacing.md }}>
-      {items.map((item) => (
-        <AppCard
-          key={item.sku}
+    <AppCard padded={false} style={{ flexDirection: 'row', overflow: 'hidden' }}>
+      <Pressable
+        onPress={() => void openProduct()}
+        accessibilityRole="button"
+        accessibilityLabel={`View ${item.title}`}
+        style={{ padding: spacing.md }}
+      >
+        <ProductImage
+          uri={item.imageUrl}
+          title={item.title}
+          iconSize={32}
+          style={{ width: 92, height: 112, borderRadius: radius.md }}
+        />
+      </Pressable>
+      <View style={{ flex: 1, paddingVertical: spacing.md, paddingRight: spacing.md, gap: 4 }}>
+        <AppText numberOfLines={2}>{item.title}</AppText>
+        {item.variantTitle !== 'Default' ? (
+          <AppText variant="caption" tone="muted">
+            {item.variantTitle}
+          </AppText>
+        ) : null}
+        <PriceRow
+          price={item.price}
+          compareAtPrice={variant?.compareAtPrice}
+          discount={discountPercent(variant)}
+        />
+        {overStock ? (
+          <AppText variant="caption" tone="error">
+            {item.stockQty === 0
+              ? 'Sold out. Remove it to check out.'
+              : `Only ${item.stockQty} left. Lower the quantity to check out.`}
+          </AppText>
+        ) : null}
+        <View
           style={{
             flexDirection: 'row',
             alignItems: 'center',
             justifyContent: 'space-between',
-            gap: spacing.md,
+            flexWrap: 'wrap',
+            gap: spacing.sm,
+            marginTop: spacing.xs,
           }}
         >
-          <View style={{ flex: 1 }}>
-            <AppText variant="body" weight="600">
-              {item.title}
-            </AppText>
+          <QuantityStepper
+            min={0}
+            value={item.quantity}
+            max={item.stockQty}
+            busy={pendingKey === cartKey(item.productId, item.sku)}
+            onChange={(next) => void changeQuantity(next)}
+          />
+          <Pressable
+            onPress={() => void moveToWishlist()}
+            hitSlop={10}
+            accessibilityRole="button"
+            accessibilityLabel={`Move ${item.title} to wishlist`}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}
+          >
+            <Heart size={15} color={colors.textMuted} />
             <AppText variant="caption" tone="muted">
-              {item.variantTitle} · {currency}
-              {item.price.toFixed(2)}
+              Save for later
             </AppText>
-          </View>
+          </Pressable>
+        </View>
+      </View>
+    </AppCard>
+  );
+}
 
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-            <AppButton
-              label=""
-              icon={Minus}
-              size="sm"
-              variant="outline"
-              onPress={() => void updateQty(item, item.quantity - 1)}
-            />
-            <AppText variant="h3">{item.quantity}</AppText>
-            <AppButton
-              label=""
-              icon={Plus}
-              size="sm"
-              variant="outline"
-              onPress={() => void updateQty(item, item.quantity + 1)}
-            />
-          </View>
+export function CartScreen() {
+  const { store, spacing } = useTheme();
+  const push = useNavStore((s) => s.push);
+  const openTab = useNavStore((s) => s.openTab);
+  const { items, subtotal, status, load, clear } = useCartStore();
+  const count = useCartStore(selectCartCount);
+  const products = useCatalogStore((s) => s.products);
+  const [confirmClear, setConfirmClear] = useState(false);
+
+  const savings = items.reduce((sum, item) => {
+    const variant = products
+      .find((p) => p._id === item.productId)
+      ?.variants.find((v) => v.sku === item.sku);
+    return discountPercent(variant) > 0
+      ? sum + (variant!.compareAtPrice! - variant!.price) * item.quantity
+      : sum;
+  }, 0);
+  const blocked = items.some((i) => i.stockQty !== undefined && i.quantity > i.stockQty);
+
+  let body: React.ReactNode;
+  if (status === 'error' && items.length === 0) {
+    body = <ErrorState onRetry={() => void load()} />;
+  } else if ((status === 'idle' || status === 'loading') && items.length === 0) {
+    body = <SkeletonList rows={3} />;
+  } else if (items.length === 0) {
+    body = (
+      <EmptyState
+        icon={ShoppingBag}
+        title="Your bag is empty"
+        message="Things you add will wait for you here."
+        actionLabel="Start shopping"
+        onAction={() => openTab('shop')}
+      />
+    );
+  } else {
+    body = (
+      <>
+        {items.map((item) => (
+          <BagLine key={cartKey(item.productId, item.sku)} item={item} />
+        ))}
+        <AppCard style={{ gap: spacing.md }}>
+          <AppText variant="h3">Price details</AppText>
+          <PriceSummary
+            lines={[
+              ...(savings > 0
+                ? [
+                    { label: 'Original price', amount: subtotal + savings },
+                    { label: 'Discount', amount: -savings, tone: 'success' as const },
+                  ]
+                : [{ label: plural(count, 'item'), amount: subtotal }]),
+              { label: 'Delivery', text: 'Free', tone: 'success' },
+            ]}
+            totalLabel="Subtotal"
+            total={subtotal}
+          />
         </AppCard>
-      ))}
+      </>
+    );
+  }
 
-      <AppCard style={{ gap: spacing.sm }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-          <MapPin size={16} color={colors.primary} />
-          <AppText variant="h3">Shipping & Payment</AppText>
-        </View>
-
-        <AppInput
-          label="Street Address"
-          value={line1}
-          onChangeText={setLine1}
-          containerStyle={{ marginBottom: spacing.xs }}
+  return (
+    <AppScreen
+      scroll
+      onRefresh={load}
+      header={
+        <ScreenHeader
+          title="Your bag"
+          subtitle={count > 0 ? plural(count, 'item') : undefined}
+          right={
+            items.length > 0 ? (
+              <IconButton
+                icon={Trash2}
+                size={20}
+                label="Empty bag"
+                onPress={() => setConfirmClear(true)}
+              />
+            ) : undefined
+          }
         />
-
-        <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-          <AppInput
-            label="City"
-            value={city}
-            onChangeText={setCity}
-            containerStyle={{ flex: 1, marginBottom: spacing.xs }}
-          />
-          <AppInput
-            label="State"
-            value={stateName}
-            onChangeText={setStateName}
-            containerStyle={{ flex: 1, marginBottom: spacing.xs }}
-          />
-        </View>
-
-        <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-          <AppInput
-            label="Postal Code"
-            value={postalCode}
-            onChangeText={setPostalCode}
-            containerStyle={{ flex: 1, marginBottom: spacing.xs }}
-          />
-          <AppInput
-            label="Country"
-            value={country}
-            onChangeText={setCountry}
-            containerStyle={{ flex: 1, marginBottom: spacing.xs }}
-          />
-        </View>
-
-        <AppInput
-          label="Promo Code (optional)"
-          icon={Tag}
-          value={couponCode}
-          onChangeText={setCouponCode}
-          autoCapitalize="characters"
-          placeholder="SAVE20"
-          containerStyle={{ marginBottom: spacing.xs }}
-        />
-
-        <AppText variant="bodySm" weight="600" style={{ marginTop: spacing.xs }}>
-          Payment Method
-        </AppText>
-        <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-          {(['cod', 'stripe', 'razorpay'] as const).map((method) => {
-            const active = paymentMethod === method;
-            return (
-              <TouchableOpacity
-                key={method}
-                onPress={() => setPaymentMethod(method)}
-                style={{
-                  flex: 1,
-                  paddingVertical: spacing.sm,
-                  borderRadius: radius.sm,
-                  borderWidth: 1,
-                  borderColor: active ? colors.primary : colors.border,
-                  backgroundColor: active ? colors.primary : colors.background,
-                  alignItems: 'center',
-                }}
+      }
+      footer={
+        items.length > 0 ? (
+          <StickyFooter insetBottom={false}>
+            <View style={{ flex: 1 }}>
+              <AppText variant="h2">{formatMoney(subtotal, store)}</AppText>
+              <AppText
+                variant="caption"
+                tone={savings > 0 ? 'success' : 'muted'}
+                numberOfLines={1}
               >
-                <AppText
-                  variant="caption"
-                  weight="600"
-                  tone={active ? 'primaryForeground' : 'muted'}
-                  style={{ textTransform: 'uppercase' }}
-                >
-                  {method}
-                </AppText>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-
-        <View
-          style={{
-            flexDirection: 'row',
-            justifyContent: 'space-between',
-            borderTopWidth: 1,
-            borderTopColor: colors.border,
-            paddingTop: spacing.md,
-            marginTop: spacing.sm,
-          }}
-        >
-          <AppText variant="h3">Subtotal</AppText>
-          <AppText variant="h2" tone="primary">
-            {currency}
-            {subtotal.toFixed(2)}
-          </AppText>
-        </View>
-
-        <AppButton
-          label={`Place Order (${paymentMethod.toUpperCase()})`}
-          icon={CheckCircle2}
-          loading={checkingOut}
-          onPress={() => void placeOrder()}
-          fullWidth
-          size="lg"
-        />
-      </AppCard>
+                {savings > 0 ? `You save ${formatMoney(savings, store)}` : 'Free delivery'}
+              </AppText>
+            </View>
+            <AppButton
+              label="Checkout"
+              size="lg"
+              disabled={blocked}
+              onPress={() => push({ name: 'checkout' })}
+              style={{ flex: 1.2 }}
+            />
+          </StickyFooter>
+        ) : null
+      }
+      contentContainerStyle={{ gap: spacing.md }}
+    >
+      {body}
+      <ConfirmSheet
+        visible={confirmClear}
+        title="Empty your bag?"
+        message="Every item will be removed. This can't be undone."
+        confirmLabel="Empty bag"
+        onClose={() => setConfirmClear(false)}
+        onConfirm={() => {
+          clear().catch((err) => toast.error(errorMessage(err)));
+        }}
+      />
     </AppScreen>
   );
 }

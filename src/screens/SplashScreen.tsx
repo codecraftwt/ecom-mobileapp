@@ -1,73 +1,63 @@
-import { Store } from 'lucide-react-native';
-import React from 'react';
-import { ActivityIndicator, Image, View } from 'react-native';
-import { AppScreen, AppText } from '../components/ui';
-import { resolveMediaUrl } from '../services/api';
+import React, { useEffect, useRef } from 'react';
+import { ActivityIndicator, Animated, Easing, StatusBar } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AppText, BrandMark, GradientView } from '../components/ui';
 import { useTheme } from '../theme/ThemeProvider';
 
 export function SplashScreen() {
-  const { colors, store, theme, mode, radius, spacing, shadows } = useTheme();
+  const { store, tints, spacing } = useTheme();
+  const insets = useSafeAreaInsets();
+  const enter = useRef(new Animated.Value(0)).current;
 
-  const logoUrl =
-    mode === 'dark'
-      ? theme?.branding.logoDarkUrl || theme?.branding.logoLightUrl
-      : theme?.branding.logoLightUrl;
+  useEffect(() => {
+    Animated.timing(enter, {
+      toValue: 1,
+      duration: 520,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+  }, [enter]);
 
   return (
-    <AppScreen padded={false}>
-      <View
+    <GradientView
+      from={tints.heroFrom}
+      to={tints.heroTo}
+      style={{
+        flex: 1,
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingHorizontal: spacing.xl,
+      }}
+    >
+      <StatusBar barStyle="light-content" />
+      <Animated.View
         style={{
-          flex: 1,
           alignItems: 'center',
-          justifyContent: 'center',
-          paddingHorizontal: spacing.xl,
-          backgroundColor: colors.background,
+          opacity: enter,
+          transform: [
+            { translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) },
+          ],
         }}
       >
-        {logoUrl ? (
-          <Image
-            source={{ uri: resolveMediaUrl(logoUrl) }}
-            style={{ width: 88, height: 88, borderRadius: radius.lg, marginBottom: spacing.lg }}
-            resizeMode="contain"
-          />
-        ) : (
-          <View
-            style={[
-              {
-                width: 88,
-                height: 88,
-                borderRadius: radius.lg,
-                backgroundColor: colors.primary,
-                alignItems: 'center',
-                justifyContent: 'center',
-                marginBottom: spacing.lg,
-              },
-              shadows.md,
-            ]}
-          >
-            <Store size={40} color={colors.primaryForeground} />
-          </View>
-        )}
-
-        <AppText variant="display" align="center">
-          {store?.name || 'E-Commerce Store'}
-        </AppText>
-
+        <BrandMark size={84} />
         <AppText
-          variant="bodySm"
-          tone="muted"
+          variant="editorial"
           align="center"
-          style={{ marginTop: spacing.xs }}
+          style={{ color: '#FFFFFF', marginTop: spacing.xl }}
         >
-          {store?.tagline || 'Loading your experience...'}
+          {store?.name || 'Store'}
         </AppText>
-
-        <ActivityIndicator
-          size="small"
-          color={colors.primary}
-          style={{ marginTop: spacing.xl }}
-        />
-      </View>
-    </AppScreen>
+        {store?.tagline ? (
+          <AppText align="center" style={{ color: 'rgba(255,255,255,0.84)', marginTop: spacing.xs }}>
+            {store.tagline}
+          </AppText>
+        ) : null}
+      </Animated.View>
+      <ActivityIndicator
+        color="#FFFFFF"
+        accessibilityLabel="Loading"
+        style={{ position: 'absolute', bottom: insets.bottom + spacing.xxl }}
+      />
+    </GradientView>
   );
 }

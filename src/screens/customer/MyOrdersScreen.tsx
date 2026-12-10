@@ -1,102 +1,184 @@
-import { Package, RefreshCw } from 'lucide-react-native';
-import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, FlatList, TouchableOpacity, View } from 'react-native';
+import { ChevronRight, Package } from 'lucide-react-native';
+import React, { useEffect, useState } from 'react';
+import { FlatList, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ProductImage } from '../../components/commerce';
 import {
   AppBadge,
-  AppCard,
   AppScreen,
   AppText,
-  type BadgeTone,
+  Chip,
   EmptyState,
+  ErrorState,
+  PressableScale,
+  ScreenHeader,
+  SkeletonList,
+  useRefresh,
 } from '../../components/ui';
-import { apiFetch } from '../../services/api';
+import { useNavStore } from '../../navigation/useNavStore';
+import { useOrdersStore } from '../../stores/useOrdersStore';
 import { useTheme } from '../../theme/ThemeProvider';
-import { Order, OrderStatus } from '../../types/platform';
+import { Order } from '../../types/platform';
+import { formatDate, formatMoney, plural } from '../../utils/format';
+import { isClosed, ORDER_STATUS } from '../../utils/orderStatus';
 
-const STATUS_TONE: Record<OrderStatus, BadgeTone> = {
-  pending: 'warning',
-  confirmed: 'primary',
-  processing: 'primary',
-  shipped: 'primary',
-  delivered: 'success',
-  cancelled: 'error',
-  refunded: 'error',
-};
+const MAX_THUMBS = 4;
 
-export function MyOrdersScreen() {
-  const { colors, store, spacing } = useTheme();
-  const currency = store?.currencySymbol || '$';
+type Filter = 'all' | 'open' | 'closed';
+const FILTERS: Array<{ value: Filter; label: string }> = [
+  { value: 'all', label: 'All' },
+  { value: 'open', label: 'In progress' },
+  { value: 'closed', label: 'Past orders' },
+];
 
-  const [orders, setOrders] = useState<Order[]>([]);
-  const [loading, setLoading] = useState(false);
-
-  const loadOrders = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await apiFetch<{ success: boolean; data: Order[] }>('/storefront/orders');
-      setOrders(res.data);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void loadOrders();
-  }, [loadOrders]);
+function OrderCard({ order }: { order: Order }) {
+  const { colors, tints, store, spacing, radius } = useTheme();
+  const push = useNavStore((s) => s.push);
+  const status = ORDER_STATUS[order.status];
+  const units = order.items.reduce((sum, i) => sum + i.quantity, 0);
+  const hidden = order.items.length - MAX_THUMBS;
 
   return (
-    <AppScreen>
-      <View
-        style={{
-          flexDirection: 'row',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          marginBottom: spacing.md,
-        }}
-      >
-        <AppText variant="h2">My Orders</AppText>
-        <TouchableOpacity
-          onPress={() => void loadOrders()}
-          style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}
-        >
-          <RefreshCw size={14} color={colors.primary} />
-          <AppText variant="bodySm" tone="primary" weight="600">
-            Refresh
+    <PressableScale
+      onPress={() => push({ name: 'orderDetail', order })}
+      accessibilityLabel={`Order ${order.orderNumber}, ${status.label}`}
+      style={{
+        backgroundColor: colors.surface,
+        borderRadius: radius.lg,
+        padding: spacing.lg,
+        gap: spacing.md,
+      }}
+    >
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: spacing.md }}>
+        <View style={{ flex: 1 }}>
+          <AppText variant="h3">{order.orderNumber}</AppText>
+          <AppText variant="caption" tone="muted">
+            {formatDate(order.createdAt)}
           </AppText>
-        </TouchableOpacity>
+        </View>
+        <AppBadge label={status.label} tone={status.tone} />
       </View>
 
-      {loading ? (
-        <ActivityIndicator color={colors.primary} style={{ marginTop: spacing.xl }} />
-      ) : (
-        <FlatList
-          data={orders}
-          keyExtractor={(item) => item._id}
-          contentContainerStyle={{ gap: spacing.md, paddingBottom: spacing.xl }}
-          ListEmptyComponent={
-            <EmptyState
-              icon={Package}
-              title="No orders yet"
-              message="When you place an order, you can track its status here."
-            />
-          }
-          renderItem={({ item }) => (
-            <AppCard style={{ gap: spacing.xs }}>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                <AppText variant="h3">{item.orderNumber}</AppText>
-                <AppBadge label={item.status.toUpperCase()} tone={STATUS_TONE[item.status]} />
-              </View>
-              <AppText variant="bodySm" tone="muted">
-                {item.items.map((i) => `${i.title} × ${i.quantity}`).join(', ')}
-              </AppText>
-              <AppText variant="h3" tone="primary" style={{ marginTop: spacing.xs }}>
-                Total: {currency}
-                {item.pricing.grandTotal.toFixed(2)}
-              </AppText>
-            </AppCard>
-          )}
-        />
-      )}
+      <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+        {order.items.slice(0, MAX_THUMBS).map((item) => (
+          <ProductImage
+            key={item.sku}
+            uri={item.imageUrl}
+            title={item.title}
+            iconSize={24}
+            style={{ width: 58, height: 66, borderRadius: radius.sm }}
+          />
+        ))}
+        {hidden > 0 ? (
+          <View
+            style={{
+              width: 58,
+              height: 66,
+              borderRadius: radius.sm,
+              backgroundColor: tints.sunken,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <AppText variant="bodySm" weight="600" tone="muted">
+              +{hidden}
+            </AppText>
+          </View>
+        ) : null}
+        {order.items.length === 1 ? (
+          <AppText variant="bodySm" numberOfLines={2} style={{ flex: 1, alignSelf: 'center' }}>
+            {order.items[0].title}
+          </AppText>
+        ) : null}
+      </View>
+
+      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+        <AppText variant="bodySm" tone="muted" style={{ flex: 1 }}>
+          {plural(units, 'item')} · {formatMoney(order.pricing.grandTotal, store)}
+        </AppText>
+        <ChevronRight size={18} color={colors.textMuted} />
+      </View>
+    </PressableScale>
+  );
+}
+
+export function MyOrdersScreen() {
+  const { spacing } = useTheme();
+  const insets = useSafeAreaInsets();
+  const pop = useNavStore((s) => s.pop);
+  const openTab = useNavStore((s) => s.openTab);
+  const { orders, status, load } = useOrdersStore();
+  const [filter, setFilter] = useState<Filter>('all');
+  const refreshControl = useRefresh(load);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const visible = orders.filter(
+    (o) => filter === 'all' || isClosed(o.status) === (filter === 'closed'),
+  );
+
+  let body: React.ReactNode;
+  if (status === 'error') {
+    body = <ErrorState onRetry={() => void load()} />;
+  } else if (status !== 'ready') {
+    body = (
+      <View style={{ padding: spacing.lg }}>
+        <SkeletonList />
+      </View>
+    );
+  } else if (orders.length === 0) {
+    body = (
+      <EmptyState
+        icon={Package}
+        title="No orders yet"
+        message="Once you place an order you can follow it here."
+        actionLabel="Start shopping"
+        onAction={() => openTab('shop')}
+      />
+    );
+  } else {
+    body = (
+      <FlatList
+        data={visible}
+        keyExtractor={(item) => item._id}
+        renderItem={({ item }) => <OrderCard order={item} />}
+        refreshControl={refreshControl}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{
+          padding: spacing.lg,
+          paddingBottom: insets.bottom + spacing.lg,
+          gap: spacing.md,
+        }}
+        ListHeaderComponent={
+          <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+            {FILTERS.map((f) => (
+              <Chip
+                key={f.value}
+                label={f.label}
+                selected={filter === f.value}
+                onPress={() => setFilter(f.value)}
+              />
+            ))}
+          </View>
+        }
+        ListEmptyComponent={
+          <EmptyState
+            icon={Package}
+            title="Nothing here"
+            message={
+              filter === 'open' ? 'You have no orders in progress.' : 'You have no past orders yet.'
+            }
+          />
+        }
+      />
+    );
+  }
+
+  return (
+    <AppScreen padded={false} header={<ScreenHeader title="Your orders" onBack={pop} />}>
+      {body}
     </AppScreen>
   );
 }

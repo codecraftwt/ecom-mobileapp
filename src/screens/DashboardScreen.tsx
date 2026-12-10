@@ -1,17 +1,27 @@
 import {
-  AlertTriangle,
-  Bell,
-  DollarSign,
-  RefreshCw,
+  BellOff,
+  type LucideIcon,
+  Package,
   ShoppingCart,
+  TriangleAlert,
   Users,
 } from 'lucide-react-native';
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, TouchableOpacity, View } from 'react-native';
-import { AppBadge, AppCard, AppScreen, AppText } from '../components/ui';
-import { apiFetch } from '../services/api';
+import { View } from 'react-native';
+import {
+  AppBadge,
+  AppCard,
+  AppScreen,
+  AppText,
+  ErrorState,
+  GradientView,
+  Skeleton,
+} from '../components/ui';
+import { ApiClientError, apiFetch } from '../services/api';
 import { useAuthStore } from '../stores/useAuthStore';
 import { useTheme } from '../theme/ThemeProvider';
+import { StoreConfig } from '../types/platform';
+import { formatDateTime, formatMoney, plural } from '../utils/format';
 
 interface KpiData {
   totalRevenue: number;
@@ -22,151 +32,247 @@ interface KpiData {
   lowStockProducts: number;
 }
 
+interface TopProduct {
+  sku: string;
+  title: string;
+  unitsSold: number;
+  revenue: number;
+}
+
 interface NotificationItem {
   _id: string;
   title: string;
   body: string;
   isRead: boolean;
+  createdAt?: string;
+}
+
+type FeatureFlag = keyof StoreConfig['featureFlags'];
+
+const FEATURE_LABELS: Record<FeatureFlag, string> = {
+  reviews: 'Reviews',
+  coupons: 'Coupons',
+  inventoryAlerts: 'Stock alerts',
+  codEnabled: 'Cash on delivery',
+  stripeEnabled: 'Stripe',
+  razorpayEnabled: 'Razorpay',
+};
+
+function KpiTile({
+  label,
+  value,
+  icon: Icon,
+  color,
+}: {
+  label: string;
+  value: number;
+  icon: LucideIcon;
+  color: string;
+}) {
+  const { spacing } = useTheme();
+  return (
+    <AppCard style={{ flexGrow: 1, flexBasis: '45%', gap: spacing.sm }}>
+      <Icon size={20} color={color} strokeWidth={1.8} />
+      <View>
+        <AppText variant="h1">{value}</AppText>
+        <AppText variant="caption" tone="muted">
+          {label}
+        </AppText>
+      </View>
+    </AppCard>
+  );
 }
 
 export function DashboardScreen() {
-  const { colors, store, spacing, radius } = useTheme();
+  const { colors, tints, store, spacing, radius } = useTheme();
   const user = useAuthStore((s) => s.user);
-  const currency = store?.currencySymbol || '$';
 
   const [kpis, setKpis] = useState<KpiData | null>(null);
+  const [topProducts, setTopProducts] = useState<TopProduct[]>([]);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
 
   const loadAnalytics = useCallback(async () => {
-    setLoading(true);
-    try {
-      const [analyticsRes, notifRes] = await Promise.all([
-        apiFetch<{ success: boolean; data: { kpis: KpiData } }>('/analytics/overview'),
-        apiFetch<{ success: boolean; data: { items: NotificationItem[] } }>('/notifications'),
-      ]);
-      setKpis(analyticsRes.data.kpis);
-      setNotifications(notifRes.data.items.slice(0, 5));
-    } catch {
-      // ignore if user lacks analytics:read
-    } finally {
-      setLoading(false);
+    const [analytics, alerts] = await Promise.allSettled([
+      apiFetch<{ success: boolean; data: { kpis: KpiData; topProducts: TopProduct[] } }>(
+        '/analytics/overview',
+      ),
+      apiFetch<{ success: boolean; data: { items: NotificationItem[] } }>('/notifications'),
+    ]);
+    if (analytics.status === 'fulfilled') {
+      setKpis(analytics.value.data.kpis);
+      setTopProducts(analytics.value.data.topProducts);
     }
+    if (alerts.status === 'fulfilled') setNotifications(alerts.value.data.items.slice(0, 5));
+
+    // Roles without analytics:read get a 403 here and simply see no figures.
+    const forbidden =
+      analytics.status === 'rejected' &&
+      analytics.reason instanceof ApiClientError &&
+      analytics.reason.status === 403;
+    setStatus(analytics.status === 'fulfilled' || forbidden ? 'ready' : 'error');
   }, []);
 
   useEffect(() => {
     void loadAnalytics();
   }, [loadAnalytics]);
 
-  const flags = store?.featureFlags ? Object.entries(store.featureFlags) : [];
+  if (status === 'error' && !kpis) {
+    return (
+      <AppScreen>
+        <ErrorState
+          onRetry={() => {
+            setStatus('loading');
+            void loadAnalytics();
+          }}
+        />
+      </AppScreen>
+    );
+  }
 
   return (
-    <AppScreen scroll contentContainerStyle={{ gap: spacing.lg }}>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-        <View>
-          <AppText variant="h1">Hello, {user?.name || 'Admin'}</AppText>
-          <AppText variant="bodySm" tone="muted">
-            {store?.name || 'Store'} · {user?.role.name}
-          </AppText>
-        </View>
-        <TouchableOpacity
-          onPress={() => void loadAnalytics()}
-          style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}
-        >
-          <RefreshCw size={14} color={colors.primary} />
-          <AppText variant="bodySm" tone="primary" weight="600">
-            Refresh
-          </AppText>
-        </TouchableOpacity>
-      </View>
+    <AppScreen scroll onRefresh={loadAnalytics} contentContainerStyle={{ gap: spacing.md }}>
+      <AppText variant="h1" accessibilityRole="header" style={{ marginBottom: spacing.xs }}>
+        Hello, {user?.name || 'there'}
+      </AppText>
 
-      {loading && !kpis ? (
-        <ActivityIndicator color={colors.primary} style={{ marginVertical: spacing.lg }} />
-      ) : kpis ? (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md }}>
-          {[
-            {
-              label: 'Revenue',
-              value: `${currency}${kpis.totalRevenue.toFixed(2)}`,
-              tone: 'success' as const,
-              iconColor: colors.success,
-              Icon: DollarSign,
-            },
-            {
-              label: 'Orders',
-              value: String(kpis.totalOrders),
-              tone: 'primary' as const,
-              iconColor: colors.primary,
-              Icon: ShoppingCart,
-            },
-            {
-              label: 'Customers',
-              value: String(kpis.totalCustomers),
-              tone: 'text' as const,
-              iconColor: colors.accent,
-              Icon: Users,
-            },
-            {
-              label: 'Low Stock',
-              value: String(kpis.lowStockProducts),
-              tone: 'warning' as const,
-              iconColor: colors.warning,
-              Icon: AlertTriangle,
-            },
-          ].map(({ label, value, tone, iconColor, Icon }) => (
-            <AppCard key={label} style={{ width: '48%' }}>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                <AppText variant="caption" tone="muted">
-                  {label}
-                </AppText>
-                <Icon size={16} color={iconColor} />
-              </View>
-              <AppText variant="h2" tone={tone} style={{ marginTop: spacing.xs }}>
-                {value}
-              </AppText>
-            </AppCard>
-          ))}
-        </View>
+      {status === 'loading' ? (
+        <>
+          <Skeleton height={136} style={{ borderRadius: radius.lg }} />
+          <View style={{ flexDirection: 'row', gap: spacing.md }}>
+            <Skeleton height={112} style={{ flex: 1, borderRadius: radius.lg }} />
+            <Skeleton height={112} style={{ flex: 1, borderRadius: radius.lg }} />
+          </View>
+        </>
       ) : null}
 
-      <AppCard style={{ gap: spacing.sm }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-          <Bell size={16} color={colors.primary} />
-          <AppText variant="h3">Recent Alerts</AppText>
-        </View>
-        {notifications.length === 0 ? (
-          <AppText variant="bodySm" tone="muted">
-            No recent notifications.
-          </AppText>
-        ) : (
-          notifications.map((n) => (
-            <View
-              key={n._id}
-              style={{
-                borderRadius: radius.sm,
-                padding: spacing.md,
-                backgroundColor: colors.background,
-              }}
+      {kpis ? (
+        <>
+          <GradientView
+            from={tints.heroFrom}
+            to={tints.heroTo}
+            style={{ borderRadius: radius.lg, padding: spacing.xl, gap: spacing.xs }}
+          >
+            <AppText variant="bodySm" style={{ color: 'rgba(255,255,255,0.86)' }}>
+              Total revenue
+            </AppText>
+            <AppText
+              variant="display"
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              style={{ color: '#FFFFFF', fontSize: 34, lineHeight: 40 }}
             >
-              <AppText variant="bodySm" weight="600">
-                {n.title}
-              </AppText>
-              <AppText variant="caption" tone="muted" style={{ marginTop: 2 }}>
-                {n.body}
+              {formatMoney(kpis.totalRevenue, store)}
+            </AppText>
+            <AppText variant="bodySm" style={{ color: 'rgba(255,255,255,0.86)' }}>
+              {formatMoney(kpis.averageOrderValue, store)} average order
+            </AppText>
+          </GradientView>
+
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md }}>
+            <KpiTile
+              label="Orders"
+              value={kpis.totalOrders}
+              icon={ShoppingCart}
+              color={colors.primary}
+            />
+            <KpiTile
+              label="Customers"
+              value={kpis.totalCustomers}
+              icon={Users}
+              color={colors.accent}
+            />
+            <KpiTile
+              label="Products"
+              value={kpis.totalProducts}
+              icon={Package}
+              color={colors.success}
+            />
+            <KpiTile
+              label="Low on stock"
+              value={kpis.lowStockProducts}
+              icon={TriangleAlert}
+              color={colors.warning}
+            />
+          </View>
+        </>
+      ) : null}
+
+      {topProducts.length > 0 ? (
+        <AppCard style={{ gap: spacing.md }}>
+          <AppText variant="h3">Best sellers</AppText>
+          {topProducts.map((p) => (
+            <View
+              key={p.sku}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}
+            >
+              <View style={{ flex: 1 }}>
+                <AppText numberOfLines={1}>{p.title}</AppText>
+                <AppText variant="caption" tone="muted">
+                  {plural(p.unitsSold, 'unit')} sold
+                </AppText>
+              </View>
+              <AppText weight="600">{formatMoney(p.revenue, store)}</AppText>
+            </View>
+          ))}
+        </AppCard>
+      ) : null}
+
+      {status !== 'loading' ? (
+        <AppCard style={{ gap: spacing.md }}>
+          <AppText variant="h3">Recent alerts</AppText>
+          {notifications.length === 0 ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+              <BellOff size={20} color={colors.textMuted} strokeWidth={1.6} />
+              <AppText variant="bodySm" tone="muted">
+                No alerts yet.
               </AppText>
             </View>
-          ))
-        )}
-      </AppCard>
-
-      <AppCard style={{ gap: spacing.sm }}>
-        <AppText variant="h3">Active Modules</AppText>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
-          {flags.map(([key, enabled]) => (
-            <AppBadge key={key} label={key} tone={enabled ? 'success' : 'neutral'} />
+          ) : null}
+          {notifications.map((n) => (
+            <View key={n._id} style={{ flexDirection: 'row', gap: spacing.md }}>
+              <View
+                style={{
+                  width: 8,
+                  height: 8,
+                  borderRadius: 4,
+                  marginTop: 7,
+                  backgroundColor: n.isRead ? colors.border : colors.primary,
+                }}
+              />
+              <View style={{ flex: 1 }}>
+                <AppText weight="600">{n.title}</AppText>
+                <AppText variant="bodySm" tone="muted">
+                  {n.body}
+                </AppText>
+                {n.createdAt ? (
+                  <AppText variant="caption" tone="muted">
+                    {formatDateTime(n.createdAt)}
+                  </AppText>
+                ) : null}
+              </View>
+            </View>
           ))}
-        </View>
-      </AppCard>
+        </AppCard>
+      ) : null}
+
+      {store?.featureFlags ? (
+        <AppCard style={{ gap: spacing.md }}>
+          <AppText variant="h3">Store features</AppText>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+            {(Object.keys(FEATURE_LABELS) as FeatureFlag[]).map((flag) => {
+              const enabled = store.featureFlags[flag];
+              return (
+                <AppBadge
+                  key={flag}
+                  label={`${FEATURE_LABELS[flag]} ${enabled ? 'on' : 'off'}`}
+                  tone={enabled ? 'success' : 'neutral'}
+                />
+              );
+            })}
+          </View>
+        </AppCard>
+      ) : null}
     </AppScreen>
   );
 }

@@ -12,7 +12,7 @@ interface AppCardProps {
 export function AppCard({
   children,
   padded = true,
-  elevated = true,
+  elevated = false,
   style,
 }: AppCardProps) {
   const { colors, radius, spacing, shadows } = useTheme();
@@ -22,9 +22,7 @@ export function AppCard({
       style={[
         {
           backgroundColor: colors.surface,
-          borderColor: colors.border,
-          borderWidth: 1,
-          borderRadius: radius.md,
+          borderRadius: radius.lg,
           padding: padded ? spacing.lg : 0,
         },
         elevated ? shadows.sm : null,

@@ -1,9 +1,11 @@
-import { Moon, Store, Sun } from 'lucide-react-native';
+import { Moon, Sun } from 'lucide-react-native';
 import React from 'react';
-import { Image, TouchableOpacity, View } from 'react-native';
-import { resolveMediaUrl } from '../../services/api';
+import { View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../theme/ThemeProvider';
 import { AppText } from './AppText';
+import { BrandMark } from './BrandMark';
+import { IconButton } from './IconButton';
 
 export function AppHeader({
   subtitle,
@@ -12,81 +14,42 @@ export function AppHeader({
   subtitle?: string;
   onToggleTheme?: () => void;
 }) {
-  const { colors, store, theme, mode, radius, spacing } = useTheme();
-
-  const logoUrl =
-    mode === 'dark'
-      ? theme?.branding.logoDarkUrl || theme?.branding.logoLightUrl
-      : theme?.branding.logoLightUrl;
+  const { colors, store, mode, spacing } = useTheme();
+  const insets = useSafeAreaInsets();
 
   return (
     <View
       style={{
-        minHeight: 58,
         backgroundColor: colors.surface,
         borderBottomWidth: 1,
         borderBottomColor: colors.border,
-        paddingHorizontal: spacing.lg,
-        paddingVertical: spacing.sm,
+        paddingTop: insets.top + spacing.sm,
+        paddingBottom: spacing.sm,
+        paddingLeft: spacing.lg,
+        paddingRight: spacing.xs,
         flexDirection: 'row',
         alignItems: 'center',
-        justifyContent: 'space-between',
+        gap: spacing.md,
       }}
     >
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, flex: 1 }}>
-        {logoUrl ? (
-          <Image
-            source={{ uri: resolveMediaUrl(logoUrl) }}
-            style={{ width: 34, height: 34, borderRadius: radius.sm }}
-            resizeMode="contain"
-          />
-        ) : (
-          <View
-            style={{
-              width: 34,
-              height: 34,
-              borderRadius: radius.sm,
-              backgroundColor: colors.primary,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <Store size={18} color={colors.primaryForeground} />
-          </View>
-        )}
-
-        <View style={{ flex: 1 }}>
-          <AppText variant="h3" numberOfLines={1}>
-            {store?.name || 'Store'}
+      <BrandMark size={38} />
+      <View style={{ flex: 1 }}>
+        <AppText variant="h3" numberOfLines={1}>
+          {store?.name || 'Store'}
+        </AppText>
+        {subtitle ? (
+          <AppText variant="caption" tone="muted" numberOfLines={1}>
+            {subtitle}
           </AppText>
-          {subtitle ? (
-            <AppText variant="caption" tone="muted" numberOfLines={1}>
-              {subtitle}
-            </AppText>
-          ) : null}
-        </View>
+        ) : null}
       </View>
-
       {onToggleTheme ? (
-        <TouchableOpacity
+        <IconButton
+          icon={mode === 'light' ? Moon : Sun}
+          label={mode === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
           onPress={onToggleTheme}
-          style={{
-            width: 36,
-            height: 36,
-            borderRadius: radius.sm,
-            borderWidth: 1,
-            borderColor: colors.border,
-            backgroundColor: colors.background,
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          {mode === 'light' ? (
-            <Moon size={16} color={colors.text} />
-          ) : (
-            <Sun size={16} color={colors.text} />
-          )}
-        </TouchableOpacity>
+          size={20}
+        />
       ) : null}
     </View>
   );

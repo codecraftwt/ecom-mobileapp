@@ -1,0 +1,68 @@
+import { Heart } from 'lucide-react-native';
+import React, { useEffect, useState } from 'react';
+import { ProductGrid } from '../../components/commerce';
+import { AppScreen, EmptyState, ScreenHeader } from '../../components/ui';
+import { useNavStore } from '../../navigation/useNavStore';
+import { fetchProduct, useCatalogStore } from '../../stores/useCatalogStore';
+import { useShopper } from '../../stores/useShopperStore';
+import { Product } from '../../types/platform';
+import { plural } from '../../utils/format';
+
+export function WishlistScreen() {
+  const openTab = useNavStore((s) => s.openTab);
+  const wishlist = useShopper((s) => s.wishlist);
+  const catalog = useCatalogStore((s) => s.products);
+  const loadCatalog = useCatalogStore((s) => s.load);
+  const [fetched, setFetched] = useState<Record<string, Product>>({});
+
+  // The catalogue call returns only the newest products; look older favourites up one by one.
+  const missing = wishlist
+    .filter((p) => !fetched[p._id] && !catalog.some((c) => c._id === p._id))
+    .map((p) => p._id)
+    .join(',');
+
+  useEffect(() => {
+    if (!missing) return undefined;
+    let active = true;
+    missing.split(',').forEach((id) => {
+      fetchProduct(id)
+        .then((product) => {
+          if (active) setFetched((prev) => ({ ...prev, [id]: product }));
+        })
+        // Withdrawn products keep their saved card; opening one explains it is gone.
+        .catch(() => {});
+    });
+    return () => {
+      active = false;
+    };
+  }, [missing]);
+
+  const products = wishlist.map(
+    (saved) => catalog.find((c) => c._id === saved._id) ?? fetched[saved._id] ?? saved,
+  );
+
+  return (
+    <AppScreen
+      scroll
+      onRefresh={loadCatalog}
+      header={
+        <ScreenHeader
+          title="Wishlist"
+          subtitle={products.length > 0 ? plural(products.length, 'item') : undefined}
+        />
+      }
+    >
+      {products.length === 0 ? (
+        <EmptyState
+          icon={Heart}
+          title="Save what you love"
+          message="Tap the heart on any product and it will be kept here for you."
+          actionLabel="Find something"
+          onAction={() => openTab('shop')}
+        />
+      ) : (
+        <ProductGrid products={products} />
+      )}
+    </AppScreen>
+  );
+}

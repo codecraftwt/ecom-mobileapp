@@ -39,6 +39,8 @@ export interface StoreTheme {
 export interface StoreConfig {
   name: string;
   tagline?: string;
+  supportEmail?: string;
+  supportPhone?: string;
   currency: string;
   currencySymbol: string;
   timezone: string;
@@ -50,6 +52,11 @@ export interface StoreConfig {
     codEnabled: boolean;
     stripeEnabled: boolean;
     razorpayEnabled: boolean;
+  };
+  taxConfig?: {
+    enabled: boolean;
+    ratePercent: number;
+    pricesIncludeTax: boolean;
   };
 }
 
@@ -79,6 +86,14 @@ export interface ProductVariant {
   lowStockThreshold: number;
   barcode?: string;
   imageUrl?: string;
+  isActive?: boolean;
+}
+
+export interface Category {
+  _id: string;
+  name: string;
+  slug: string;
+  imageUrl?: string;
 }
 
 export interface Product {
@@ -91,7 +106,22 @@ export interface Product {
   images: string[];
   variants: ProductVariant[];
   status: 'draft' | 'active' | 'archived';
+  createdAt?: string;
 }
+
+export interface CartItem {
+  productId: string;
+  title: string;
+  sku: string;
+  variantTitle: string;
+  price: number;
+  quantity: number;
+  stockQty?: number;
+  subtotal: number;
+  imageUrl?: string;
+}
+
+export type PaymentMethod = 'cod' | 'stripe' | 'razorpay';
 
 export type OrderStatus =
   | 'pending'
@@ -102,27 +132,63 @@ export type OrderStatus =
   | 'cancelled'
   | 'refunded';
 
+export interface OrderItem {
+  product?: string;
+  sku: string;
+  title: string;
+  variantTitle?: string;
+  price?: number;
+  quantity: number;
+  subtotal: number;
+  imageUrl?: string;
+}
+
 export interface Order {
   _id: string;
   orderNumber: string;
   customer?: { name: string; email: string };
-  items: Array<{
-    sku: string;
-    title: string;
-    quantity: number;
-    subtotal: number;
-  }>;
-  pricing: { grandTotal: number };
+  items: OrderItem[];
+  pricing: {
+    subtotal?: number;
+    discountTotal?: number;
+    taxTotal?: number;
+    shippingTotal?: number;
+    grandTotal: number;
+  };
   shippingAddress: {
     name: string;
+    phone?: string;
     line1: string;
+    line2?: string;
     city: string;
     state: string;
     postalCode: string;
+    country?: string;
+  };
+  payment?: {
+    method: PaymentMethod;
+    status: 'pending' | 'paid' | 'failed' | 'refunded' | 'partially_refunded';
   };
   fulfillment: {
     carrier?: string;
     trackingNumber?: string;
   };
   status: OrderStatus;
+  timeline?: Array<{ status: OrderStatus; note?: string; createdAt: string }>;
+  createdAt?: string;
+}
+
+/** Saved on this device only: the API has no customer-facing address book. */
+export interface SavedAddress {
+  id: string;
+  label: string;
+  name: string;
+  phone: string;
+  line1: string;
+  line2: string;
+  city: string;
+  state: string;
+  postalCode: string;
+  country: string;
+  isDefault: boolean;
 }

@@ -5,38 +5,28 @@ import { AppText } from './AppText';
 
 export type BadgeTone = 'primary' | 'success' | 'warning' | 'error' | 'neutral';
 
-export function AppBadge({
-  label,
-  tone = 'neutral',
-}: {
-  label: string;
-  tone?: BadgeTone;
-}) {
-  const { colors, radius, spacing } = useTheme();
+export function AppBadge({ label, tone = 'neutral' }: { label: string; tone?: BadgeTone }) {
+  const { colors, tints, radius, spacing } = useTheme();
 
-  const colorMap: Record<BadgeTone, string> = {
-    primary: colors.primary,
-    success: colors.success,
-    warning: colors.warning,
-    error: colors.error,
-    neutral: colors.textMuted,
+  const look: Record<BadgeTone, { fg: string; bg: string }> = {
+    primary: { fg: colors.primary, bg: tints.primarySoft },
+    success: { fg: colors.success, bg: tints.successSoft },
+    warning: { fg: colors.warning, bg: tints.warningSoft },
+    error: { fg: colors.error, bg: tints.errorSoft },
+    neutral: { fg: colors.textMuted, bg: tints.sunken },
   };
-
-  const fg = colorMap[tone];
 
   return (
     <View
       style={{
         alignSelf: 'flex-start',
-        borderWidth: 1,
-        borderColor: fg,
-        backgroundColor: colors.background,
-        borderRadius: radius.full,
-        paddingHorizontal: spacing.sm + 2,
+        backgroundColor: look[tone].bg,
+        borderRadius: radius.sm,
+        paddingHorizontal: spacing.sm,
         paddingVertical: 3,
       }}
     >
-      <AppText variant="caption" style={{ color: fg, fontWeight: '600' }}>
+      <AppText variant="caption" weight="600" style={{ color: look[tone].fg }}>
         {label}
       </AppText>
     </View>

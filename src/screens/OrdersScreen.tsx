@@ -1,19 +1,27 @@
-import { ClipboardList, Truck } from 'lucide-react-native';
+import { ChevronRight, ClipboardList, MapPin, Truck } from 'lucide-react-native';
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, FlatList, Modal, TouchableOpacity, View } from 'react-native';
+import { FlatList, ScrollView, View } from 'react-native';
+import { ProductImage } from '../components/commerce';
 import {
   AppBadge,
   AppButton,
-  AppCard,
   AppInput,
   AppScreen,
   AppText,
-  type BadgeTone,
+  Chip,
   EmptyState,
+  ErrorState,
+  PressableScale,
+  Sheet,
+  SkeletonList,
+  useRefresh,
 } from '../components/ui';
-import { ApiClientError, apiFetch } from '../services/api';
+import { apiFetch } from '../services/api';
+import { toast } from '../stores/useToastStore';
 import { useTheme } from '../theme/ThemeProvider';
 import { Order, OrderStatus } from '../types/platform';
+import { errorMessage } from '../utils/errors';
+import { formatDateTime, formatMoney, plural } from '../utils/format';
 
 const STATUS_FILTERS: Array<{ label: string; value: string }> = [
   { label: 'All', value: '' },
@@ -33,32 +41,42 @@ const NEXT_STATUSES: Record<OrderStatus, OrderStatus[]> = {
   refunded: [],
 };
 
-const STATUS_TONE: Record<OrderStatus, BadgeTone> = {
-  pending: 'warning',
-  confirmed: 'primary',
-  processing: 'primary',
-  shipped: 'primary',
-  delivered: 'success',
-  cancelled: 'error',
-  refunded: 'error',
+// Staff wording; shoppers see the friendlier labels in utils/orderStatus.
+const STATUS_BADGE = {
+  pending: { label: 'Pending', tone: 'warning' },
+  confirmed: { label: 'Confirmed', tone: 'primary' },
+  processing: { label: 'Processing', tone: 'primary' },
+  shipped: { label: 'Shipped', tone: 'primary' },
+  delivered: { label: 'Delivered', tone: 'success' },
+  cancelled: { label: 'Cancelled', tone: 'error' },
+  refunded: { label: 'Refunded', tone: 'error' },
+} as const;
+
+const STATUS_ACTION: Record<OrderStatus, string> = {
+  pending: 'Mark pending',
+  confirmed: 'Confirm order',
+  processing: 'Start processing',
+  shipped: 'Mark shipped',
+  delivered: 'Mark delivered',
+  cancelled: 'Cancel order',
+  refunded: 'Mark refunded',
 };
 
 export function OrdersScreen() {
   const { colors, store, spacing, radius } = useTheme();
-  const currency = store?.currencySymbol || '$';
 
   const [statusFilter, setStatusFilter] = useState('');
   const [orders, setOrders] = useState<Order[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+
+  // Kept after the sheet closes so its contents do not vanish mid-animation.
+  const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [trackingNumber, setTrackingNumber] = useState('');
+  const [updatingTo, setUpdatingTo] = useState<OrderStatus | null>(null);
   const [error, setError] = useState('');
 
-  const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
-  const [trackingNumber, setTrackingNumber] = useState('');
-  const [updating, setUpdating] = useState(false);
-
   const loadOrders = useCallback(async () => {
-    setLoading(true);
-    setError('');
     try {
       const params = new URLSearchParams();
       if (statusFilter) params.set('status', statusFilter);
@@ -66,20 +84,23 @@ export function OrdersScreen() {
         `/orders?${params.toString()}`,
       );
       setOrders(res.data.items);
-    } catch (err) {
-      setError(err instanceof ApiClientError ? err.message : 'Failed to load orders');
-    } finally {
-      setLoading(false);
+      setStatus('ready');
+    } catch {
+      setStatus('error');
     }
   }, [statusFilter]);
 
   useEffect(() => {
+    setStatus('loading');
     void loadOrders();
   }, [loadOrders]);
 
+  const refreshControl = useRefresh(loadOrders);
+
   async function updateStatus(nextStatus: OrderStatus) {
     if (!selectedOrder) return;
-    setUpdating(true);
+    setUpdatingTo(nextStatus);
+    setError('');
     try {
       const res = await apiFetch<{ success: boolean; data: Order }>(
         `/orders/${selectedOrder._id}/status`,
@@ -93,160 +114,209 @@ export function OrdersScreen() {
       );
       setSelectedOrder(res.data);
       setOrders((prev) => prev.map((o) => (o._id === res.data._id ? res.data : o)));
+      setSheetOpen(false);
+      toast.success(
+        `${res.data.orderNumber} is now ${STATUS_BADGE[nextStatus].label.toLowerCase()}`,
+      );
     } catch (err) {
-      setError(err instanceof ApiClientError ? err.message : 'Status update failed');
+      setError(errorMessage(err));
     } finally {
-      setUpdating(false);
+      setUpdatingTo(null);
     }
   }
 
-  return (
-    <AppScreen>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginBottom: spacing.md }}>
-        {STATUS_FILTERS.map((f) => {
-          const active = statusFilter === f.value;
-          return (
-            <TouchableOpacity
-              key={f.label}
-              onPress={() => setStatusFilter(f.value)}
-              style={{
-                borderWidth: 1,
-                borderRadius: radius.full,
-                paddingHorizontal: spacing.md,
-                paddingVertical: spacing.xs + 2,
-                borderColor: active ? colors.primary : colors.border,
-                backgroundColor: active ? colors.primary : colors.surface,
-              }}
-            >
-              <AppText
-                variant="caption"
-                weight="600"
-                tone={active ? 'primaryForeground' : 'muted'}
-              >
-                {f.label}
-              </AppText>
-            </TouchableOpacity>
-          );
-        })}
+  function openOrder(order: Order) {
+    setSelectedOrder(order);
+    setTrackingNumber(order.fulfillment?.trackingNumber || '');
+    setError('');
+    setSheetOpen(true);
+  }
+
+  const nextStatuses = selectedOrder ? NEXT_STATUSES[selectedOrder.status] : [];
+  const to = selectedOrder?.shippingAddress;
+
+  let body: React.ReactNode;
+  if (status === 'error') {
+    body = (
+      <ErrorState
+        onRetry={() => {
+          setStatus('loading');
+          void loadOrders();
+        }}
+      />
+    );
+  } else if (status === 'loading') {
+    body = (
+      <View style={{ paddingHorizontal: spacing.lg }}>
+        <SkeletonList />
       </View>
-
-      {error ? (
-        <AppText variant="bodySm" tone="error" style={{ marginBottom: spacing.sm }}>
-          {error}
-        </AppText>
-      ) : null}
-
-      {loading ? (
-        <ActivityIndicator color={colors.primary} style={{ marginTop: spacing.xl }} />
-      ) : (
-        <FlatList
-          data={orders}
-          keyExtractor={(item) => item._id}
-          contentContainerStyle={{ gap: spacing.md, paddingBottom: spacing.xl }}
-          ListEmptyComponent={
-            <EmptyState
-              icon={ClipboardList}
-              title="No orders found"
-              message="Orders matching the selected status will appear here."
-            />
-          }
-          renderItem={({ item }) => (
-            <TouchableOpacity
-              activeOpacity={0.85}
-              onPress={() => {
-                setSelectedOrder(item);
-                setTrackingNumber(item.fulfillment.trackingNumber || '');
-              }}
-            >
-              <AppCard style={{ gap: spacing.xs }}>
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <AppText variant="h3">{item.orderNumber}</AppText>
-                  <AppBadge label={item.status.toUpperCase()} tone={STATUS_TONE[item.status]} />
-                </View>
-                <AppText variant="bodySm" tone="muted">
-                  {item.customer?.name || item.shippingAddress.name} · {item.items.length} item(s)
-                </AppText>
-                <AppText variant="h3" tone="primary" style={{ marginTop: spacing.xs }}>
-                  {currency}
-                  {item.pricing.grandTotal.toFixed(2)}
-                </AppText>
-              </AppCard>
-            </TouchableOpacity>
-          )}
-        />
-      )}
-
-      <Modal visible={Boolean(selectedOrder)} transparent animationType="slide">
-        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' }}>
-          <View
+    );
+  } else {
+    body = (
+      <FlatList
+        data={orders}
+        keyExtractor={(item) => item._id}
+        refreshControl={refreshControl}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{
+          paddingHorizontal: spacing.lg,
+          paddingBottom: spacing.xl,
+          gap: spacing.md,
+        }}
+        ListEmptyComponent={
+          <EmptyState
+            icon={ClipboardList}
+            title="No orders found"
+            message="Orders with this status will appear here."
+          />
+        }
+        renderItem={({ item }) => (
+          <PressableScale
+            onPress={() => openOrder(item)}
+            accessibilityLabel={`Order ${item.orderNumber}, ${STATUS_BADGE[item.status].label}`}
             style={{
               backgroundColor: colors.surface,
-              borderTopLeftRadius: radius.lg,
-              borderTopRightRadius: radius.lg,
-              borderWidth: 1,
-              borderColor: colors.border,
-              padding: spacing.xl,
-              gap: spacing.md,
+              borderRadius: radius.lg,
+              padding: spacing.lg,
+              gap: spacing.sm,
             }}
           >
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-              <AppText variant="h2">{selectedOrder?.orderNumber}</AppText>
-              {selectedOrder ? (
-                <AppBadge
-                  label={selectedOrder.status.toUpperCase()}
-                  tone={STATUS_TONE[selectedOrder.status]}
-                />
-              ) : null}
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+              <AppText variant="h3">{item.orderNumber}</AppText>
+              <AppBadge {...STATUS_BADGE[item.status]} />
+            </View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+              <View style={{ flex: 1 }}>
+                <AppText numberOfLines={1}>
+                  {item.customer?.name || item.shippingAddress.name}
+                </AppText>
+                <AppText variant="caption" tone="muted">
+                  {[plural(item.items.length, 'item'), formatDateTime(item.createdAt)]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </AppText>
+              </View>
+              <AppText variant="h3">{formatMoney(item.pricing.grandTotal, store)}</AppText>
+              <ChevronRight size={18} color={colors.textMuted} />
+            </View>
+          </PressableScale>
+        )}
+      />
+    );
+  }
+
+  return (
+    <AppScreen padded={false}>
+      <View>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ padding: spacing.lg, gap: spacing.sm }}
+        >
+          {STATUS_FILTERS.map((f) => (
+            <Chip
+              key={f.label}
+              label={f.label}
+              selected={statusFilter === f.value}
+              onPress={() => setStatusFilter(f.value)}
+            />
+          ))}
+        </ScrollView>
+      </View>
+      {body}
+
+      <Sheet
+        visible={sheetOpen}
+        title={selectedOrder?.orderNumber ?? ''}
+        onClose={() => setSheetOpen(false)}
+      >
+        {selectedOrder && to ? (
+          <View style={{ gap: spacing.lg }}>
+            <AppBadge {...STATUS_BADGE[selectedOrder.status]} />
+            <View style={{ flexDirection: 'row', gap: spacing.md }}>
+              <MapPin size={19} color={colors.primary} strokeWidth={1.7} />
+              <View style={{ flex: 1 }}>
+                <AppText weight="600">{to.name}</AppText>
+                <AppText variant="bodySm" tone="muted">
+                  {[to.line1, to.line2, to.city, to.state].filter(Boolean).join(', ')}{' '}
+                  {to.postalCode}
+                </AppText>
+                {to.phone ? (
+                  <AppText variant="bodySm" tone="muted" selectable>
+                    {to.phone}
+                  </AppText>
+                ) : null}
+              </View>
             </View>
 
-            <AppText variant="bodySm" tone="muted">
-              {selectedOrder?.shippingAddress.name} · {selectedOrder?.shippingAddress.city},{' '}
-              {selectedOrder?.shippingAddress.state}
-            </AppText>
-
-            <View style={{ gap: spacing.xs }}>
-              {selectedOrder?.items.map((it) => (
-                <View key={it.sku} style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                  <AppText variant="bodySm">
-                    {it.title} × {it.quantity}
-                  </AppText>
-                  <AppText variant="bodySm" weight="600">
-                    {currency}
-                    {it.subtotal.toFixed(2)}
-                  </AppText>
+            <View style={{ gap: spacing.md }}>
+              {selectedOrder.items.map((it) => (
+                <View
+                  key={it.sku}
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}
+                >
+                  <ProductImage
+                    uri={it.imageUrl}
+                    title={it.title}
+                    iconSize={20}
+                    style={{ width: 44, height: 50, borderRadius: radius.sm }}
+                  />
+                  <View style={{ flex: 1 }}>
+                    <AppText numberOfLines={1}>{it.title}</AppText>
+                    <AppText variant="caption" tone="muted">
+                      {it.sku} · Qty {it.quantity}
+                    </AppText>
+                  </View>
+                  <AppText weight="600">{formatMoney(it.subtotal, store)}</AppText>
                 </View>
               ))}
+              <View
+                style={{
+                  flexDirection: 'row',
+                  justifyContent: 'space-between',
+                  paddingTop: spacing.md,
+                  borderTopWidth: 1,
+                  borderTopColor: colors.border,
+                }}
+              >
+                <AppText variant="h3">Total</AppText>
+                <AppText variant="h3">
+                  {formatMoney(selectedOrder.pricing.grandTotal, store)}
+                </AppText>
+              </View>
             </View>
 
-            {selectedOrder && NEXT_STATUSES[selectedOrder.status].length > 0 ? (
-              <View style={{ gap: spacing.sm }}>
+            {nextStatuses.length > 0 ? (
+              <View style={{ gap: spacing.md }}>
                 <AppInput
+                  label="Tracking number (optional)"
                   icon={Truck}
                   value={trackingNumber}
                   onChangeText={setTrackingNumber}
-                  placeholder="Tracking # (optional)"
+                  autoCapitalize="characters"
                   containerStyle={{ marginBottom: 0 }}
                 />
-
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
-                  {NEXT_STATUSES[selectedOrder.status].map((next) => (
-                    <AppButton
-                      key={next}
-                      label={next.toUpperCase()}
-                      size="sm"
-                      loading={updating}
-                      variant={next === 'cancelled' ? 'danger' : 'outline'}
-                      onPress={() => void updateStatus(next)}
-                    />
-                  ))}
-                </View>
+                {error ? (
+                  <AppText variant="bodySm" tone="error" accessibilityLiveRegion="polite">
+                    {error}
+                  </AppText>
+                ) : null}
+                {nextStatuses.map((next, i) => (
+                  <AppButton
+                    key={next}
+                    label={STATUS_ACTION[next]}
+                    loading={updatingTo === next}
+                    disabled={updatingTo !== null && updatingTo !== next}
+                    variant={next === 'cancelled' ? 'danger' : i === 0 ? 'primary' : 'outline'}
+                    onPress={() => void updateStatus(next)}
+                    fullWidth
+                  />
+                ))}
               </View>
             ) : null}
-
-            <AppButton label="Close" onPress={() => setSelectedOrder(null)} fullWidth />
           </View>
-        </View>
-      </Modal>
+        ) : null}
+      </Sheet>
     </AppScreen>
   );
 }

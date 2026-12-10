@@ -25,11 +25,17 @@ export class ApiClientError extends Error {
   }
 }
 
-let getTokens: () => { accessToken: string | null; refreshToken: string | null } = () => ({
+let getTokens: () => {
+  accessToken: string | null;
+  refreshToken: string | null;
+} = () => ({
   accessToken: null,
   refreshToken: null,
 });
-let onTokensRefreshed: (accessToken: string, refreshToken: string) => void = () => {};
+let onTokensRefreshed: (
+  accessToken: string,
+  refreshToken: string,
+) => void = () => {};
 let onAuthFailure: () => void = () => {};
 
 export function configureMobileApiAuth(handlers: {
@@ -42,35 +48,86 @@ export function configureMobileApiAuth(handlers: {
   onAuthFailure = handlers.onAuthFailure;
 }
 
-async function tryRefresh(): Promise<string | null> {
+async function requestRefresh(): Promise<string | null> {
   const { refreshToken } = getTokens();
   if (!refreshToken) return null;
 
+  // A dropped connection rejects here and reaches the caller as a network error. Only an
+  // answer from the server may end the session.
+  const res = await fetch(`${API_BASE_URL}/auth/refresh`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ refreshToken }),
+  });
+  if (res.status >= 500)
+    throw new ApiClientError(
+      res.status,
+      'The store is having trouble. Try again.',
+    );
+  if (!res.ok) return null;
+  const json = await res.json().catch(() => null);
+  const newAccess = json?.data?.accessToken as string | undefined;
+  const newRefresh = json?.data?.refreshToken as string | undefined;
+  if (!newAccess || !newRefresh) return null;
+  onTokensRefreshed(newAccess, newRefresh);
+  return newAccess;
+}
+
+const READ_TIMEOUT_MS = 15000;
+
+/**
+ * React Native's fetch can wait forever on an unreachable server, so reads give up after a while.
+ * Writes never do: cutting off a checkout would hide an order that went through.
+ */
+async function send(
+  path: string,
+  init: RequestInit,
+  timeoutMs: number,
+): Promise<{ res: Response; json: any }> {
+  const isRead = !init.method || init.method === 'GET';
+  const controller = new AbortController();
+  const timer = isRead
+    ? setTimeout(() => controller.abort(), timeoutMs)
+    : undefined;
   try {
-    const res = await fetch(`${API_BASE_URL}/auth/refresh`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ refreshToken }),
-    });
-    if (!res.ok) return null;
-    const json = await res.json();
-    const newAccess = json?.data?.accessToken as string | undefined;
-    const newRefresh = json?.data?.refreshToken as string | undefined;
-    if (newAccess && newRefresh) {
-      onTokensRefreshed(newAccess, newRefresh);
-      return newAccess;
-    }
-    return null;
-  } catch {
-    return null;
+    const res = await fetch(
+      `${API_BASE_URL}${path}`,
+      isRead ? { ...init, signal: controller.signal } : init,
+    );
+    return { res, json: await res.json().catch(() => null) };
+  } finally {
+    clearTimeout(timer);
   }
+}
+
+let refreshInFlight: Promise<string | null> | null = null;
+
+/**
+ * Refresh tokens are single-use, so requests that expire together must share one refresh;
+ * a second attempt with the spent token would sign the user out.
+ */
+function tryRefresh(): Promise<string | null> {
+  if (!refreshInFlight) {
+    refreshInFlight = requestRefresh().finally(() => {
+      refreshInFlight = null;
+    });
+  }
+  return refreshInFlight;
 }
 
 export async function apiFetch<T>(
   path: string,
-  options: RequestInit & { skipAuthRefresh?: boolean } = {},
+  options: Omit<RequestInit, 'signal'> & {
+    skipAuthRefresh?: boolean;
+    timeoutMs?: number;
+  } = {},
 ): Promise<T> {
-  const { skipAuthRefresh, headers: customHeaders, ...rest } = options;
+  const {
+    skipAuthRefresh,
+    timeoutMs = READ_TIMEOUT_MS,
+    headers: customHeaders,
+    ...rest
+  } = options;
   const { accessToken } = getTokens();
 
   const headers: Record<string, string> = {
@@ -82,25 +139,18 @@ export async function apiFetch<T>(
     headers.Authorization = `Bearer ${accessToken}`;
   }
 
-  let res = await fetch(`${API_BASE_URL}${path}`, {
-    ...rest,
-    headers,
-  });
+  let { res, json } = await send(path, { ...rest, headers }, timeoutMs);
 
   if (res.status === 401 && !skipAuthRefresh) {
     const refreshed = await tryRefresh();
     if (refreshed) {
       headers.Authorization = `Bearer ${refreshed}`;
-      res = await fetch(`${API_BASE_URL}${path}`, {
-        ...rest,
-        headers,
-      });
+      ({ res, json } = await send(path, { ...rest, headers }, timeoutMs));
     } else {
       onAuthFailure();
     }
   }
 
-  const json = await res.json().catch(() => null);
   if (!res.ok) {
     throw new ApiClientError(
       res.status,

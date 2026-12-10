@@ -1,407 +1,587 @@
 import {
   ArrowLeft,
-  Barcode,
-  CheckCircle2,
-  Layers,
-  Minus,
-  Package,
-  Plus,
-  ShoppingCart,
-  Tag,
+  Banknote,
+  BadgePercent,
+  CreditCard,
+  type LucideIcon,
+  MessageSquareText,
+  Share2,
+  ShoppingBag,
+  TicketPercent,
+  Truck,
+  X,
 } from 'lucide-react-native';
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Alert,
-  Dimensions,
-  Image,
+  Animated,
+  FlatList,
+  Modal,
+  Pressable,
   ScrollView,
-  TouchableOpacity,
+  Share,
+  useWindowDimensions,
   View,
 } from 'react-native';
-import { AppBadge, AppButton, AppCard, AppText } from '../../components/ui';
-import { ApiClientError, apiFetch, resolveMediaUrl } from '../../services/api';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { PriceRow, ProductImage, ProductRail, WishlistButton } from '../../components/commerce';
+import {
+  AppBadge,
+  AppButton,
+  AppText,
+  Chip,
+  IconButton,
+  QuantityStepper,
+  SectionHeader,
+  StickyFooter,
+} from '../../components/ui';
+import { useNavStore } from '../../navigation/useNavStore';
+import { ApiClientError } from '../../services/api';
+import { selectCartCount, useCartStore } from '../../stores/useCartStore';
+import { fetchProduct, useCatalogStore } from '../../stores/useCatalogStore';
+import { useShopperStore } from '../../stores/useShopperStore';
+import { toast } from '../../stores/useToastStore';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Product } from '../../types/platform';
+import { errorMessage } from '../../utils/errors';
+import { formatMoney } from '../../utils/format';
+import { activeVariants, discountPercent, galleryImages, summarize } from '../../utils/product';
 
-const SCREEN_WIDTH = Dimensions.get('window').width;
+const HEADER_HEIGHT = 56;
 
-interface ProductDetailScreenProps {
-  product: Product;
-  onBack: () => void;
-  onAddedToCart?: () => void;
+function InfoLine({ icon: Icon, text }: { icon: LucideIcon; text: string }) {
+  const { colors, spacing } = useTheme();
+  return (
+    <View style={{ flexDirection: 'row', gap: spacing.md, alignItems: 'center' }}>
+      <Icon size={19} color={colors.primary} strokeWidth={1.7} />
+      <AppText variant="bodySm" style={{ flex: 1 }}>
+        {text}
+      </AppText>
+    </View>
+  );
 }
 
-export function ProductDetailScreen({
-  product,
-  onBack,
-  onAddedToCart,
-}: ProductDetailScreenProps) {
-  const { colors, store, spacing, radius } = useTheme();
-  const currency = store?.currencySymbol || '$';
+function Section({ children }: { children: React.ReactNode }) {
+  const { colors, spacing } = useTheme();
+  return (
+    <View style={{ backgroundColor: colors.surface, padding: spacing.lg, gap: spacing.md }}>
+      {children}
+    </View>
+  );
+}
 
-  const [selectedSku, setSelectedSku] = useState(product.variants[0]?.sku || '');
-  const [qty, setQty] = useState(1);
-  const [activeImageIdx, setActiveImageIdx] = useState(0);
-  const [adding, setAdding] = useState(false);
+function ImageViewer({
+  images,
+  title,
+  startIndex,
+  onClose,
+}: {
+  images: string[];
+  title: string;
+  startIndex: number;
+  onClose: () => void;
+}) {
+  const { width, height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  return (
+    <Modal
+      visible
+      transparent
+      animationType="fade"
+      statusBarTranslucent
+      navigationBarTranslucent
+      onRequestClose={onClose}
+    >
+      <View style={{ flex: 1, backgroundColor: '#FFFFFF' }}>
+        <FlatList
+          data={images}
+          horizontal
+          pagingEnabled
+          initialScrollIndex={startIndex}
+          getItemLayout={(_, index) => ({ length: width, offset: width * index, index })}
+          showsHorizontalScrollIndicator={false}
+          keyExtractor={(item) => item}
+          renderItem={({ item }) => (
+            <ScrollView
+              style={{ width }}
+              maximumZoomScale={3}
+              minimumZoomScale={1}
+              contentContainerStyle={{ height }}
+            >
+              <ProductImage
+                uri={item}
+                title={title}
+                resizeMode="contain"
+                style={{ width, height, backgroundColor: '#FFFFFF' }}
+              />
+            </ScrollView>
+          )}
+        />
+        <IconButton
+          icon={X}
+          label="Close photos"
+          color="#1C1420"
+          onPress={onClose}
+          style={{ position: 'absolute', top: insets.top + 6, right: 10 }}
+        />
+      </View>
+    </Modal>
+  );
+}
 
-  const activeVariant =
-    product.variants.find((v) => v.sku === selectedSku) || product.variants[0];
-  const images = product.images.length > 0 ? product.images : [];
-  const inStock = (activeVariant?.stockQty ?? 0) > 0;
-  const isLowStock =
-    inStock && (activeVariant?.stockQty ?? 0) <= (activeVariant?.lowStockThreshold ?? 5);
+export function ProductDetailScreen({ product: initial }: { product: Product }) {
+  const { colors, tints, mode, store, spacing, radius } = useTheme();
+  const insets = useSafeAreaInsets();
+  const { width, height } = useWindowDimensions();
+  const push = useNavStore((s) => s.push);
+  const pop = useNavStore((s) => s.pop);
+  const openTab = useNavStore((s) => s.openTab);
+  const catalog = useCatalogStore((s) => s.products);
+  const cartItems = useCartStore((s) => s.items);
+  const cartCount = useCartStore(selectCartCount);
+  const setQuantity = useCartStore((s) => s.setQuantity);
+  const addViewed = useShopperStore((s) => s.addViewed);
 
-  const hasDiscount =
-    activeVariant?.compareAtPrice !== undefined &&
-    activeVariant.compareAtPrice > activeVariant.price;
-  const discountPct = hasDiscount
-    ? Math.round(
-        ((activeVariant.compareAtPrice! - activeVariant.price) /
-          activeVariant.compareAtPrice!) *
-          100,
-      )
-    : 0;
+  const [product, setProduct] = useState(initial);
+  const [unavailable, setUnavailable] = useState(false);
+  const variants = activeVariants(product);
+  const [selectedSku, setSelectedSku] = useState(
+    () => (variants.find((v) => v.stockQty > 0) ?? variants[0])?.sku ?? '',
+  );
+  const [chosenQty, setChosenQty] = useState<number | null>(null);
+  const [imageIndex, setImageIndex] = useState(0);
+  const [viewerOpen, setViewerOpen] = useState(false);
+  const [busy, setBusy] = useState<'add' | 'buy' | null>(null);
+  const gallery = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const scrollY = useRef(new Animated.Value(0)).current;
 
-  async function handleAddToCart() {
-    if (!activeVariant) return;
-    setAdding(true);
-    try {
-      await apiFetch('/storefront/cart', {
-        method: 'PUT',
-        body: JSON.stringify({
-          productId: product._id,
-          sku: activeVariant.sku,
-          quantity: qty,
-        }),
+  // Cards can come from a saved wishlist or an older listing, so check price and stock again.
+  useEffect(() => {
+    let active = true;
+    fetchProduct(initial._id)
+      .then((fresh) => {
+        if (!active) return;
+        setProduct(fresh);
+        addViewed(fresh);
+      })
+      .catch((err) => {
+        if (active && err instanceof ApiClientError && err.status === 404) setUnavailable(true);
       });
-      Alert.alert(
-        'Added to Cart',
-        `${product.title} (${activeVariant.sku}) × ${qty} added to your cart.`,
-      );
-      onAddedToCart?.();
+    return () => {
+      active = false;
+    };
+  }, [initial._id, addViewed]);
+
+  const images = galleryImages(product);
+  const variant = variants.find((v) => v.sku === selectedSku) ?? variants[0];
+  const stock = unavailable ? 0 : variant?.stockQty ?? 0;
+  const inStock = stock > 0;
+  const lowStock = inStock && stock <= (variant?.lowStockThreshold ?? 5);
+  const discount = discountPercent(variant);
+  const priceVaries = variants.some((v) => v.price !== variant?.price);
+
+  const cartLine = cartItems.find((i) => i.productId === product._id && i.sku === variant?.sku);
+  const qty = Math.min(chosenQty ?? cartLine?.quantity ?? 1, Math.max(1, stock));
+  const bagMatches = cartLine?.quantity === qty;
+
+  const similar = useMemo(() => {
+    const ids = new Set(product.categories?.map((c) => c._id));
+    const others = catalog.filter((p) => p._id !== product._id && summarize(p).stock > 0);
+    const related = others.filter((p) => p.categories?.some((c) => ids.has(c._id)));
+    return (related.length >= 2 ? related : others).slice(0, 8);
+  }, [catalog, product]);
+
+  const galleryHeight = Math.min(Math.round(width * 1.08), Math.round(height * 0.52));
+  const headerOpacity = scrollY.interpolate({
+    inputRange: [galleryHeight - 160, galleryHeight - 70],
+    outputRange: [0, 1],
+    extrapolate: 'clamp',
+  });
+
+  function selectVariant(sku: string) {
+    setSelectedSku(sku);
+    setChosenQty(null);
+    const photo = variants.find((v) => v.sku === sku)?.imageUrl;
+    const target = photo ? images.indexOf(photo) : -1;
+    if (target >= 0) gallery.current?.scrollTo({ x: target * width, animated: true });
+  }
+
+  async function addToBag() {
+    if (!variant) return;
+    if (bagMatches) {
+      openTab('bag');
+      return;
+    }
+    setBusy('add');
+    try {
+      await setQuantity(product._id, variant.sku, qty);
+      setChosenQty(null);
+      toast.success(cartLine ? 'Bag updated' : 'Added to your bag', {
+        label: 'View bag',
+        onPress: () => openTab('bag'),
+      });
     } catch (err) {
-      Alert.alert('Error', err instanceof ApiClientError ? err.message : 'Unable to add item');
+      toast.error(errorMessage(err));
     } finally {
-      setAdding(false);
+      setBusy(null);
     }
   }
 
+  async function buyNow() {
+    if (!variant) return;
+    setBusy('buy');
+    try {
+      if (!bagMatches) await setQuantity(product._id, variant.sku, qty);
+      setChosenQty(null);
+      push({ name: 'checkout' });
+    } catch (err) {
+      toast.error(errorMessage(err));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const details: Array<[string, string]> = [
+    ...(product.categories?.length
+      ? [['Category', product.categories.map((c) => c.name).join(', ')] as [string, string]]
+      : []),
+    ...(variant && variant.title !== 'Default'
+      ? [['Option', variant.title] as [string, string]]
+      : []),
+    ['SKU', variant?.sku ?? 'Not set'],
+    ...(variant?.barcode ? [['Barcode', variant.barcode] as [string, string]] : []),
+  ];
+
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
-      {/* Standard Page Header */}
-      <View
-        style={{
-          height: 56,
-          backgroundColor: colors.surface,
-          borderBottomWidth: 1,
-          borderBottomColor: colors.border,
-          paddingHorizontal: spacing.lg,
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: spacing.md,
-        }}
+      <Animated.ScrollView
+        showsVerticalScrollIndicator={false}
+        scrollEventThrottle={16}
+        onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
+          useNativeDriver: true,
+        })}
+        contentContainerStyle={{ gap: spacing.sm, paddingBottom: spacing.xl }}
       >
-        <TouchableOpacity
-          onPress={onBack}
-          style={{
-            width: 36,
-            height: 36,
-            borderRadius: radius.sm,
-            borderWidth: 1,
-            borderColor: colors.border,
-            backgroundColor: colors.background,
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          <ArrowLeft size={18} color={colors.text} />
-        </TouchableOpacity>
-        <AppText variant="h3" numberOfLines={1} style={{ flex: 1 }}>
-          {product.title}
-        </AppText>
-      </View>
-
-      <ScrollView
-        style={{ flex: 1 }}
-        contentContainerStyle={{ paddingBottom: spacing.xxl }}
-      >
-        {/* Image Gallery */}
-        {images.length > 0 ? (
+        <View>
           <View style={{ backgroundColor: colors.surface }}>
             <ScrollView
+              ref={gallery}
               horizontal
               pagingEnabled
               showsHorizontalScrollIndicator={false}
-              onMomentumScrollEnd={(e) => {
-                const idx = Math.round(e.nativeEvent.contentOffset.x / SCREEN_WIDTH);
-                setActiveImageIdx(idx);
-              }}
+              onMomentumScrollEnd={(e) =>
+                setImageIndex(Math.round(e.nativeEvent.contentOffset.x / width))
+              }
             >
-              {images.map((img, i) => (
-                <Image
-                  key={img + i}
-                  source={{ uri: resolveMediaUrl(img) }}
-                  style={{ width: SCREEN_WIDTH, height: 280 }}
-                  resizeMode="cover"
-                />
+              {(images.length > 0 ? images : [undefined]).map((uri, i) => (
+                <Pressable
+                  key={uri ?? 'placeholder'}
+                  disabled={!uri}
+                  onPress={() => setViewerOpen(true)}
+                  accessibilityRole="imagebutton"
+                  accessibilityLabel={`${product.title}, photo ${i + 1} of ${images.length || 1}`}
+                >
+                  <ProductImage
+                    uri={uri}
+                    title={product.title}
+                    resizeMode="contain"
+                    iconSize={104}
+                    style={{ width, height: galleryHeight + insets.top, paddingTop: insets.top }}
+                  />
+                </Pressable>
               ))}
             </ScrollView>
 
             {images.length > 1 ? (
               <View
                 style={{
+                  position: 'absolute',
+                  bottom: spacing.md,
+                  alignSelf: 'center',
                   flexDirection: 'row',
-                  justifyContent: 'center',
-                  gap: spacing.xs,
-                  paddingVertical: spacing.sm,
+                  gap: 6,
                 }}
               >
-                {images.map((_, i) => (
+                {images.map((uri, i) => (
                   <View
-                    key={i}
+                    key={uri}
                     style={{
-                      width: i === activeImageIdx ? 18 : 7,
-                      height: 7,
+                      width: i === imageIndex ? 20 : 6,
+                      height: 6,
                       borderRadius: radius.full,
-                      backgroundColor:
-                        i === activeImageIdx ? colors.primary : colors.border,
+                      backgroundColor: i === imageIndex ? colors.primary : colors.textMuted,
+                      opacity: i === imageIndex ? 1 : 0.4,
                     }}
                   />
                 ))}
               </View>
             ) : null}
           </View>
+        </View>
+
+        <Section>
+          <View style={{ gap: spacing.xs }}>
+            {product.categories?.[0] ? (
+              <AppText variant="bodySm" tone="muted">
+                {product.categories[0].name}
+              </AppText>
+            ) : null}
+            <AppText variant="h1" accessibilityRole="header">
+              {product.title}
+            </AppText>
+          </View>
+          <View style={{ gap: spacing.xs }}>
+            <PriceRow
+              large
+              price={variant?.price ?? 0}
+              compareAtPrice={variant?.compareAtPrice}
+              discount={discount}
+            />
+            {store?.taxConfig?.enabled ? (
+              <AppText variant="caption" tone="muted">
+                {store.taxConfig.pricesIncludeTax
+                  ? 'Tax included'
+                  : `Plus ${store.taxConfig.ratePercent}% tax at checkout`}
+              </AppText>
+            ) : null}
+          </View>
+          {unavailable ? (
+            <AppBadge label="No longer available" tone="error" />
+          ) : !inStock ? (
+            <AppBadge label="Sold out" tone="error" />
+          ) : lowStock ? (
+            <AppBadge label={`Only ${stock} left`} tone="warning" />
+          ) : (
+            <AppBadge label="In stock" tone="success" />
+          )}
+        </Section>
+
+        <Section>
+          {variants.length > 1 ? (
+            <>
+              <AppText variant="h3">Choose an option</AppText>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+                {variants.map((v) => (
+                  <Chip
+                    key={v.sku}
+                    label={
+                      priceVaries ? `${v.title} · ${formatMoney(v.price, store)}` : v.title
+                    }
+                    selected={v.sku === variant?.sku}
+                    disabled={v.stockQty === 0}
+                    onPress={() => selectVariant(v.sku)}
+                  />
+                ))}
+              </View>
+            </>
+          ) : null}
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+            }}
+          >
+            <View>
+              <AppText variant="h3">Quantity</AppText>
+              {cartLine ? (
+                <AppText variant="caption" tone="muted">
+                  {cartLine.quantity} in your bag
+                </AppText>
+              ) : null}
+            </View>
+            <QuantityStepper value={qty} max={stock} onChange={setChosenQty} />
+          </View>
+        </Section>
+
+        <Section>
+          <AppText variant="h3">Offers and delivery</AppText>
+          {discount > 0 && variant?.compareAtPrice ? (
+            <InfoLine
+              icon={BadgePercent}
+              text={`You save ${formatMoney(variant.compareAtPrice - variant.price, store)} on this item`}
+            />
+          ) : null}
+          {store?.featureFlags.coupons ? (
+            <InfoLine icon={TicketPercent} text="Have a promo code? Add it at checkout" />
+          ) : null}
+          <InfoLine icon={Truck} text="Free delivery" />
+          {store?.featureFlags.codEnabled ? (
+            <InfoLine icon={Banknote} text="Cash on delivery available" />
+          ) : null}
+          {store?.featureFlags.stripeEnabled || store?.featureFlags.razorpayEnabled ? (
+            <InfoLine icon={CreditCard} text="Online payment available" />
+          ) : null}
+        </Section>
+
+        <Section>
+          <AppText variant="h3">Product details</AppText>
+          {product.description?.trim() ? (
+            <AppText tone="muted">{product.description.trim()}</AppText>
+          ) : null}
+          <View>
+            {details.map(([label, value], i) => (
+              <View
+                key={label}
+                style={{
+                  flexDirection: 'row',
+                  gap: spacing.lg,
+                  paddingVertical: spacing.sm + 2,
+                  borderTopWidth: i === 0 ? 0 : 1,
+                  borderTopColor: colors.border,
+                }}
+              >
+                <AppText variant="bodySm" tone="muted" style={{ width: 92 }}>
+                  {label}
+                </AppText>
+                <AppText variant="bodySm" style={{ flex: 1 }}>
+                  {value}
+                </AppText>
+              </View>
+            ))}
+          </View>
+          {product.tags?.length ? (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+              {product.tags.map((tag) => (
+                <Chip
+                  key={tag}
+                  label={tag}
+                  onPress={() => push({ name: 'listing', title: tag, q: tag })}
+                />
+              ))}
+            </View>
+          ) : null}
+        </Section>
+
+        {store?.featureFlags.reviews ? (
+          <Section>
+            <AppText variant="h3">Ratings and reviews</AppText>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+              <MessageSquareText size={22} color={colors.textMuted} strokeWidth={1.5} />
+              <AppText variant="bodySm" tone="muted" style={{ flex: 1 }}>
+                No reviews for this product yet.
+              </AppText>
+            </View>
+          </Section>
+        ) : null}
+
+        {similar.length > 0 ? (
+          <View style={{ paddingTop: spacing.lg, gap: spacing.md }}>
+            <View style={{ paddingHorizontal: spacing.lg }}>
+              <SectionHeader title="You may also like" />
+            </View>
+            <ProductRail products={similar} />
+          </View>
+        ) : null}
+      </Animated.ScrollView>
+
+      {/* The bar fades in once the photo has scrolled away; the buttons are always there. */}
+      <View
+        pointerEvents="box-none"
+        style={{ position: 'absolute', top: 0, left: 0, right: 0, paddingTop: insets.top }}
+      >
+        <Animated.View
+          pointerEvents="none"
+          style={{
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            backgroundColor: colors.surface,
+            borderBottomWidth: 1,
+            borderBottomColor: colors.border,
+            opacity: headerOpacity,
+          }}
+        />
+        <View
+          pointerEvents="box-none"
+          style={{
+            height: HEADER_HEIGHT,
+            flexDirection: 'row',
+            alignItems: 'center',
+            paddingHorizontal: spacing.sm,
+            gap: spacing.sm,
+          }}
+        >
+          <IconButton filled icon={ArrowLeft} label="Go back" onPress={pop} />
+          <Animated.View pointerEvents="none" style={{ flex: 1, opacity: headerOpacity }}>
+            <AppText variant="h3" numberOfLines={1}>
+              {product.title}
+            </AppText>
+          </Animated.View>
+          <IconButton
+            filled
+            icon={Share2}
+            size={19}
+            label="Share this product"
+            onPress={() => {
+              const price = formatMoney(variant?.price ?? 0, store);
+              Share.share({
+                message: `${product.title}, ${price}${store?.name ? ` at ${store.name}` : ''}`,
+              }).catch(() => {});
+            }}
+          />
+          <WishlistButton product={product} size={44} />
+          <IconButton
+            filled
+            icon={ShoppingBag}
+            size={20}
+            label="Bag"
+            badge={cartCount}
+            onPress={() => openTab('bag')}
+          />
+        </View>
+      </View>
+
+      <StickyFooter>
+        {inStock ? (
+          <>
+            <AppButton
+              label={bagMatches ? 'Go to bag' : cartLine ? 'Update bag' : 'Add to bag'}
+              icon={ShoppingBag}
+              variant="soft"
+              size="lg"
+              loading={busy === 'add'}
+              disabled={busy === 'buy'}
+              onPress={() => void addToBag()}
+              style={{ flex: 1 }}
+            />
+            <AppButton
+              label="Buy now"
+              size="lg"
+              loading={busy === 'buy'}
+              disabled={busy === 'add'}
+              onPress={() => void buyNow()}
+              style={{ flex: 1 }}
+            />
+          </>
         ) : (
           <View
             style={{
-              width: SCREEN_WIDTH,
-              height: 220,
-              backgroundColor: colors.surface,
-              borderBottomWidth: 1,
-              borderBottomColor: colors.border,
+              flex: 1,
+              height: 52,
+              borderRadius: radius.md,
+              backgroundColor: tints.sunken,
               alignItems: 'center',
               justifyContent: 'center',
-              gap: spacing.sm,
             }}
           >
-            <Package size={48} color={colors.textMuted} />
-            <AppText variant="caption" tone="muted">
-              No product image
+            <AppText variant="button" tone="muted">
+              {unavailable ? 'No longer available' : 'Sold out'}
             </AppText>
           </View>
         )}
+      </StickyFooter>
 
-        {/* Main Info */}
-        <View style={{ padding: spacing.lg, gap: spacing.lg }}>
-          <View style={{ gap: spacing.xs }}>
-            {product.categories && product.categories.length > 0 ? (
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}>
-                {product.categories.map((cat) => (
-                  <AppBadge key={cat._id} label={cat.name} tone="primary" />
-                ))}
-              </View>
-            ) : null}
-
-            <AppText variant="h1" style={{ marginTop: spacing.xs }}>
-              {product.title}
-            </AppText>
-
-            <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                flexWrap: 'wrap',
-                gap: spacing.sm,
-                marginTop: spacing.xs,
-              }}
-            >
-              <AppText variant="display" tone="primary">
-                {currency}
-                {(activeVariant?.price ?? 0).toFixed(2)}
-              </AppText>
-
-              {hasDiscount ? (
-                <>
-                  <AppText
-                    variant="body"
-                    tone="muted"
-                    style={{ textDecorationLine: 'line-through' }}
-                  >
-                    {currency}
-                    {activeVariant.compareAtPrice!.toFixed(2)}
-                  </AppText>
-                  <AppBadge label={`${discountPct}% OFF`} tone="success" />
-                </>
-              ) : null}
-            </View>
-
-            <View style={{ marginTop: spacing.xs }}>
-              <AppBadge
-                label={
-                  !inStock
-                    ? 'Out of Stock'
-                    : isLowStock
-                      ? `Low Stock (${activeVariant?.stockQty} left)`
-                      : `In Stock (${activeVariant?.stockQty} available)`
-                }
-                tone={!inStock ? 'error' : isLowStock ? 'warning' : 'success'}
-              />
-            </View>
-          </View>
-
-          {/* Variant / Option Selector */}
-          <AppCard style={{ gap: spacing.sm }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
-              <Layers size={16} color={colors.primary} />
-              <AppText variant="h3">Select Option</AppText>
-            </View>
-
-            {product.variants.map((v) => {
-              const active = v.sku === activeVariant?.sku;
-              return (
-                <TouchableOpacity
-                  key={v.sku}
-                  onPress={() => {
-                    setSelectedSku(v.sku);
-                    setQty(1);
-                  }}
-                  style={{
-                    flexDirection: 'row',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    borderWidth: 1.5,
-                    borderColor: active ? colors.primary : colors.border,
-                    backgroundColor: colors.background,
-                    borderRadius: radius.md,
-                    padding: spacing.md,
-                  }}
-                >
-                  <View style={{ flex: 1 }}>
-                    <AppText variant="bodySm" weight="600">
-                      {v.title}
-                    </AppText>
-                    <AppText variant="caption" tone="muted">
-                      SKU: {v.sku} · {v.stockQty > 0 ? `${v.stockQty} in stock` : 'Out of stock'}
-                    </AppText>
-                  </View>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
-                    <AppText variant="h3" tone="primary">
-                      {currency}
-                      {v.price.toFixed(2)}
-                    </AppText>
-                    {active ? <CheckCircle2 size={16} color={colors.primary} /> : null}
-                  </View>
-                </TouchableOpacity>
-              );
-            })}
-          </AppCard>
-
-          {/* Description */}
-          <AppCard style={{ gap: spacing.xs }}>
-            <AppText variant="h3">Description</AppText>
-            <AppText variant="bodySm" tone="muted">
-              {product.description?.trim()
-                ? product.description
-                : 'No detailed description provided for this product.'}
-            </AppText>
-          </AppCard>
-
-          {/* Specifications & Tags */}
-          <AppCard style={{ gap: spacing.sm }}>
-            <AppText variant="h3">Product Specifications</AppText>
-
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-              <AppText variant="bodySm" tone="muted">
-                SKU
-              </AppText>
-              <AppText variant="bodySm" weight="600">
-                {activeVariant?.sku || '—'}
-              </AppText>
-            </View>
-
-            {activeVariant?.barcode ? (
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
-                  <Barcode size={14} color={colors.textMuted} />
-                  <AppText variant="bodySm" tone="muted">
-                    Barcode
-                  </AppText>
-                </View>
-                <AppText variant="bodySm" weight="600">
-                  {activeVariant.barcode}
-                </AppText>
-              </View>
-            ) : null}
-
-            {product.tags && product.tags.length > 0 ? (
-              <View style={{ gap: spacing.xs, marginTop: spacing.xs }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
-                  <Tag size={14} color={colors.textMuted} />
-                  <AppText variant="bodySm" tone="muted">
-                    Tags
-                  </AppText>
-                </View>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}>
-                  {product.tags.map((t) => (
-                    <AppBadge key={t} label={t} tone="neutral" />
-                  ))}
-                </View>
-              </View>
-            ) : null}
-          </AppCard>
-        </View>
-      </ScrollView>
-
-      {/* Sticky Bottom Add to Cart Bar */}
-      <View
-        style={{
-          backgroundColor: colors.surface,
-          borderTopWidth: 1,
-          borderTopColor: colors.border,
-          paddingHorizontal: spacing.lg,
-          paddingVertical: spacing.md,
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: spacing.md,
-        }}
-      >
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-          <AppButton
-            label=""
-            icon={Minus}
-            size="sm"
-            variant="outline"
-            disabled={!inStock || qty <= 1}
-            onPress={() => setQty((q) => Math.max(1, q - 1))}
-          />
-          <AppText variant="h3" style={{ minWidth: 22, textAlign: 'center' }}>
-            {qty}
-          </AppText>
-          <AppButton
-            label=""
-            icon={Plus}
-            size="sm"
-            variant="outline"
-            disabled={!inStock || qty >= (activeVariant?.stockQty ?? 1)}
-            onPress={() =>
-              setQty((q) => Math.min(activeVariant?.stockQty ?? 1, q + 1))
-            }
-          />
-        </View>
-
-        <AppButton
-          label={
-            inStock
-              ? `Add · ${currency}${((activeVariant?.price ?? 0) * qty).toFixed(2)}`
-              : 'Out of Stock'
-          }
-          icon={ShoppingCart}
-          loading={adding}
-          disabled={!inStock}
-          onPress={() => void handleAddToCart()}
-          style={{ flex: 1 }}
+      {viewerOpen ? (
+        <ImageViewer
+          key={mode}
+          images={images}
+          title={product.title}
+          startIndex={imageIndex}
+          onClose={() => setViewerOpen(false)}
         />
-      </View>
+      ) : null}
     </View>
   );
 }

@@ -1,54 +1,83 @@
-import { LogOut, Moon, RefreshCw, Sun, UserCheck } from 'lucide-react-native';
-import React from 'react';
+import { LogOut, Moon, RefreshCw } from 'lucide-react-native';
+import React, { useState } from 'react';
 import { View } from 'react-native';
-import { AppBadge, AppButton, AppCard, AppScreen, AppText } from '../components/ui';
+import { AppBadge, AppCard, AppScreen, AppText, ConfirmSheet, ListRow } from '../components/ui';
 import { useAuthStore } from '../stores/useAuthStore';
+import { toast } from '../stores/useToastStore';
 import { useTheme } from '../theme/ThemeProvider';
 
 export function SettingsScreen() {
-  const { mode, toggleMode, refreshConfig, spacing } = useTheme();
-  const { user, logout } = useAuthStore();
+  const { colors, tints, mode, toggleMode, refreshConfig, spacing, radius } = useTheme();
+  const user = useAuthStore((s) => s.user);
+  const logout = useAuthStore((s) => s.logout);
+  const [confirmLogout, setConfirmLogout] = useState(false);
 
   return (
     <AppScreen scroll contentContainerStyle={{ gap: spacing.md }}>
-      <AppCard style={{ gap: spacing.xs }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-          <UserCheck size={16} />
-          <AppText variant="h3">Account</AppText>
+      <AppCard style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.lg }}>
+        <View
+          style={{
+            width: 56,
+            height: 56,
+            borderRadius: radius.full,
+            backgroundColor: tints.primarySoft,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <AppText variant="h1" tone="primary" maxFontSizeMultiplier={1}>
+            {user?.name.trim()[0]?.toUpperCase()}
+          </AppText>
         </View>
-        <AppText variant="body" weight="600" style={{ marginTop: spacing.xs }}>
-          {user?.name}
-        </AppText>
-        <AppText variant="bodySm" tone="muted">
-          {user?.email}
-        </AppText>
-        <View style={{ marginTop: spacing.xs }}>
-          <AppBadge label={user?.role.name || 'Member'} tone="primary" />
+        <View style={{ flex: 1, gap: 2 }}>
+          <AppText variant="h2" numberOfLines={1}>
+            {user?.name}
+          </AppText>
+          <AppText variant="bodySm" tone="muted" numberOfLines={1}>
+            {user?.email}
+          </AppText>
+          <View style={{ marginTop: spacing.xs }}>
+            <AppBadge label={user?.role.name || 'Member'} tone="primary" />
+          </View>
         </View>
       </AppCard>
 
-      <AppButton
-        label={`Appearance: ${mode === 'light' ? 'Light Mode' : 'Dark Mode'}`}
-        icon={mode === 'light' ? Moon : Sun}
-        variant="outline"
-        onPress={toggleMode}
-        fullWidth
-      />
+      <AppCard padded={false} style={{ overflow: 'hidden' }}>
+        <ListRow
+          icon={Moon}
+          title="Dark mode"
+          checked={mode === 'dark'}
+          onPress={toggleMode}
+        />
+        <ListRow
+          icon={RefreshCw}
+          title="Sync store settings"
+          subtitle="Fetch the latest theme, logo and features"
+          onPress={() => {
+            // A failed sync keeps the cached settings without reporting it, so don't claim success.
+            void refreshConfig().then(() => toast.info('Checked for new store settings'));
+          }}
+          last
+        />
+      </AppCard>
 
-      <AppButton
-        label="Sync Store Theme & Config"
-        icon={RefreshCw}
-        variant="outline"
-        onPress={() => void refreshConfig()}
-        fullWidth
-      />
+      <AppCard padded={false} style={{ overflow: 'hidden' }}>
+        <ListRow
+          icon={LogOut}
+          title="Sign out"
+          tone="error"
+          onPress={() => setConfirmLogout(true)}
+          last
+        />
+      </AppCard>
 
-      <AppButton
-        label="Sign Out"
-        icon={LogOut}
-        variant="danger"
-        onPress={() => void logout()}
-        fullWidth
+      <ConfirmSheet
+        visible={confirmLogout}
+        title="Sign out?"
+        message="You'll need your email and password to get back in."
+        confirmLabel="Sign out"
+        onClose={() => setConfirmLogout(false)}
+        onConfirm={() => void logout()}
       />
     </AppScreen>
   );

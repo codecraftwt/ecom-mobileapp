@@ -1,10 +1,11 @@
 import { type LucideIcon } from 'lucide-react-native';
 import React from 'react';
-import { ActivityIndicator, StyleProp, TouchableOpacity, View, ViewStyle } from 'react-native';
+import { ActivityIndicator, StyleProp, View, ViewStyle } from 'react-native';
 import { useTheme } from '../../theme/ThemeProvider';
 import { AppText } from './AppText';
+import { PressableScale } from './PressableScale';
 
-type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger';
+type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'soft' | 'ghost' | 'danger';
 type ButtonSize = 'sm' | 'md' | 'lg';
 
 interface AppButtonProps {
@@ -19,6 +20,8 @@ interface AppButtonProps {
   style?: StyleProp<ViewStyle>;
 }
 
+const HEIGHT: Record<ButtonSize, number> = { sm: 38, md: 46, lg: 52 };
+
 export function AppButton({
   label,
   onPress,
@@ -30,81 +33,56 @@ export function AppButton({
   fullWidth = false,
   style,
 }: AppButtonProps) {
-  const { colors, radius, spacing } = useTheme();
+  const { colors, tints, radius, spacing } = useTheme();
 
-  const heightBySize: Record<ButtonSize, number> = {
-    sm: 36,
-    md: 46,
-    lg: 52,
+  const look: Record<ButtonVariant, { bg: string; fg: string; border?: string }> = {
+    primary: { bg: colors.primary, fg: colors.primaryForeground },
+    secondary: { bg: colors.secondary, fg: tints.onSecondary },
+    outline: { bg: colors.surface, fg: colors.text, border: colors.border },
+    soft: { bg: tints.primarySoft, fg: colors.primary },
+    ghost: { bg: 'transparent', fg: colors.primary },
+    danger: { bg: tints.errorSoft, fg: colors.error },
   };
-
-  const bgByVariant: Record<ButtonVariant, string> = {
-    primary: colors.primary,
-    secondary: colors.secondary,
-    outline: 'transparent',
-    ghost: 'transparent',
-    danger: colors.error,
-  };
-
-  const borderByVariant: Record<ButtonVariant, string> = {
-    primary: colors.primary,
-    secondary: colors.secondary,
-    outline: colors.border,
-    ghost: 'transparent',
-    danger: colors.error,
-  };
-
-  const textToneByVariant: Record<
-    ButtonVariant,
-    'primaryForeground' | 'text' | 'primary'
-  > = {
-    primary: 'primaryForeground',
-    secondary: 'primaryForeground',
-    outline: 'text',
-    ghost: 'primary',
-    danger: 'primaryForeground',
-  };
-
-  const iconColor =
-    variant === 'outline'
-      ? colors.text
-      : variant === 'ghost'
-        ? colors.primary
-        : colors.primaryForeground;
-
+  const { bg, fg, border } = look[variant];
   const isDisabled = disabled || loading;
 
   return (
-    <TouchableOpacity
-      activeOpacity={0.8}
+    <PressableScale
       disabled={isDisabled}
       onPress={onPress}
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: isDisabled, busy: loading }}
+      hitSlop={size === 'sm' ? 4 : 0}
       style={[
         {
-          height: heightBySize[size],
-          paddingHorizontal: spacing.lg,
+          height: HEIGHT[size],
+          paddingHorizontal: size === 'sm' ? spacing.md + 2 : spacing.lg,
           borderRadius: radius.md,
-          borderWidth: variant === 'outline' ? 1 : 0,
-          borderColor: borderByVariant[variant],
-          backgroundColor: bgByVariant[variant],
+          borderWidth: border ? 1 : 0,
+          borderColor: border,
+          backgroundColor: bg,
           alignItems: 'center',
           justifyContent: 'center',
-          opacity: isDisabled ? 0.6 : 1,
+          opacity: disabled ? 0.45 : 1,
           alignSelf: fullWidth ? 'stretch' : 'auto',
         },
         style,
       ]}
     >
       {loading ? (
-        <ActivityIndicator color={iconColor} />
+        <ActivityIndicator color={fg} />
       ) : (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-          {Icon ? <Icon size={16} color={iconColor} /> : null}
-          <AppText variant="button" tone={textToneByVariant[variant]}>
+          {Icon ? <Icon size={size === 'sm' ? 15 : 18} color={fg} /> : null}
+          <AppText
+            variant="button"
+            numberOfLines={1}
+            style={[{ color: fg }, size === 'sm' ? { fontSize: 13, lineHeight: 18 } : null]}
+          >
             {label}
           </AppText>
         </View>
       )}
-    </TouchableOpacity>
+    </PressableScale>
   );
 }

@@ -1,7 +1,7 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   KeyboardAvoidingView,
-  Platform,
+  RefreshControl,
   ScrollView,
   StyleProp,
   View,
@@ -13,38 +13,69 @@ interface AppScreenProps {
   children: React.ReactNode;
   scroll?: boolean;
   padded?: boolean;
+  /** Fixed above the scrolling content. */
+  header?: React.ReactNode;
+  /** Fixed below the scrolling content. */
+  footer?: React.ReactNode;
+  onRefresh?: () => Promise<void>;
   style?: StyleProp<ViewStyle>;
   contentContainerStyle?: StyleProp<ViewStyle>;
 }
+
+/** Themed pull-to-refresh for any ScrollView or FlatList. */
+export function useRefresh(onRefresh: () => Promise<void>) {
+  const { colors } = useTheme();
+  const [refreshing, setRefreshing] = useState(false);
+  return (
+    <RefreshControl
+      refreshing={refreshing}
+      colors={[colors.primary]}
+      tintColor={colors.primary}
+      progressBackgroundColor={colors.surface}
+      onRefresh={() => {
+        setRefreshing(true);
+        onRefresh().finally(() => setRefreshing(false));
+      }}
+    />
+  );
+}
+
+const noRefresh = async () => {};
 
 export function AppScreen({
   children,
   scroll = false,
   padded = true,
+  header,
+  footer,
+  onRefresh,
   style,
   contentContainerStyle,
 }: AppScreenProps) {
   const { colors, spacing } = useTheme();
   const basePadding = padded ? spacing.lg : 0;
+  const refreshControl = useRefresh(onRefresh ?? noRefresh);
 
   return (
     <KeyboardAvoidingView
       style={[{ flex: 1, backgroundColor: colors.background }, style]}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior="padding"
     >
+      {header}
       {scroll ? (
         <ScrollView
           style={{ flex: 1 }}
           keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+          refreshControl={onRefresh ? refreshControl : undefined}
           contentContainerStyle={[{ padding: basePadding, flexGrow: 1 }, contentContainerStyle]}
         >
           {children}
         </ScrollView>
       ) : (
-        <View style={[{ flex: 1, padding: basePadding }, contentContainerStyle]}>
-          {children}
-        </View>
+        <View style={[{ flex: 1, padding: basePadding }, contentContainerStyle]}>{children}</View>
       )}
+      {footer}
     </KeyboardAvoidingView>
   );
 }

@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useMemo } from 'react';
 import { useThemeStore } from '../stores/useThemeStore';
 import { StoreConfig, StoreTheme, ThemeColorTokens } from '../types/platform';
+import { buildTints, resolveColors, ThemeTints } from './palette';
 import {
   buildRadiusScale,
   buildTypographyScale,
@@ -14,6 +15,7 @@ import {
 
 interface ThemeContextValue {
   colors: ThemeColorTokens;
+  tints: ThemeTints;
   typography: TypographyScale;
   spacing: SpacingScale;
   radius: RadiusScale;
@@ -35,13 +37,16 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const isLoaded = useThemeStore((s) => s.isLoaded);
   const toggleMode = useThemeStore((s) => s.toggleMode);
   const loadBootstrap = useThemeStore((s) => s.loadBootstrap);
-  const getActiveColors = useThemeStore((s) => s.getActiveColors);
 
   useEffect(() => {
     void loadBootstrap();
   }, [loadBootstrap]);
 
-  const colors = getActiveColors();
+  const colors = useMemo(() => resolveColors(theme, mode), [theme, mode]);
+  const tints = useMemo(
+    () => buildTints(colors, resolveColors(theme, 'light').primary, mode),
+    [colors, theme, mode],
+  );
   const typography = useMemo(() => buildTypographyScale(theme), [theme]);
   const radius = useMemo(() => buildRadiusScale(theme), [theme]);
 
@@ -49,6 +54,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     <ThemeContext.Provider
       value={{
         colors,
+        tints,
         typography,
         spacing: SPACING,
         radius,
