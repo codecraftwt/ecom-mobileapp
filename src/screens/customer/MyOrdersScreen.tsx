@@ -1,18 +1,30 @@
+import { Package, RefreshCw } from 'lucide-react-native';
 import React, { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, FlatList, TouchableOpacity, View } from 'react-native';
 import {
-  ActivityIndicator,
-  FlatList,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+  AppBadge,
+  AppCard,
+  AppScreen,
+  AppText,
+  type BadgeTone,
+  EmptyState,
+} from '../../components/ui';
 import { apiFetch } from '../../services/api';
 import { useTheme } from '../../theme/ThemeProvider';
-import { Order } from '../../types/platform';
+import { Order, OrderStatus } from '../../types/platform';
+
+const STATUS_TONE: Record<OrderStatus, BadgeTone> = {
+  pending: 'warning',
+  confirmed: 'primary',
+  processing: 'primary',
+  shipped: 'primary',
+  delivered: 'success',
+  cancelled: 'error',
+  refunded: 'error',
+};
 
 export function MyOrdersScreen() {
-  const { colors, store } = useTheme();
+  const { colors, store, spacing } = useTheme();
   const currency = store?.currencySymbol || '$';
 
   const [orders, setOrders] = useState<Order[]>([]);
@@ -33,64 +45,58 @@ export function MyOrdersScreen() {
   }, [loadOrders]);
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <View style={styles.headerRow}>
-        <Text style={[styles.heading, { color: colors.text }]}>My Orders</Text>
-        <TouchableOpacity onPress={() => void loadOrders()}>
-          <Text style={{ color: colors.primary, fontWeight: '600' }}>Refresh</Text>
+    <AppScreen>
+      <View
+        style={{
+          flexDirection: 'row',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          marginBottom: spacing.md,
+        }}
+      >
+        <AppText variant="h2">My Orders</AppText>
+        <TouchableOpacity
+          onPress={() => void loadOrders()}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}
+        >
+          <RefreshCw size={14} color={colors.primary} />
+          <AppText variant="bodySm" tone="primary" weight="600">
+            Refresh
+          </AppText>
         </TouchableOpacity>
       </View>
 
       {loading ? (
-        <ActivityIndicator color={colors.primary} style={{ marginTop: 24 }} />
+        <ActivityIndicator color={colors.primary} style={{ marginTop: spacing.xl }} />
       ) : (
         <FlatList
           data={orders}
           keyExtractor={(item) => item._id}
-          contentContainerStyle={{ gap: 10, paddingBottom: 20 }}
+          contentContainerStyle={{ gap: spacing.md, paddingBottom: spacing.xl }}
           ListEmptyComponent={
-            <Text style={{ color: colors.textMuted, textAlign: 'center', marginTop: 32 }}>
-              You haven&apos;t placed any orders yet.
-            </Text>
+            <EmptyState
+              icon={Package}
+              title="No orders yet"
+              message="When you place an order, you can track its status here."
+            />
           }
           renderItem={({ item }) => (
-            <View
-              style={[
-                styles.card,
-                { backgroundColor: colors.surface, borderColor: colors.border },
-              ]}
-            >
-              <View style={styles.rowBetween}>
-                <Text style={{ color: colors.text, fontWeight: '700' }}>{item.orderNumber}</Text>
-                <Text
-                  style={{
-                    color: colors.primary,
-                    fontWeight: '700',
-                    textTransform: 'capitalize',
-                  }}
-                >
-                  {item.status}
-                </Text>
+            <AppCard style={{ gap: spacing.xs }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                <AppText variant="h3">{item.orderNumber}</AppText>
+                <AppBadge label={item.status.toUpperCase()} tone={STATUS_TONE[item.status]} />
               </View>
-              <Text style={{ color: colors.textMuted, fontSize: 12, marginTop: 4 }}>
+              <AppText variant="bodySm" tone="muted">
                 {item.items.map((i) => `${i.title} × ${i.quantity}`).join(', ')}
-              </Text>
-              <Text style={{ color: colors.text, fontWeight: '700', marginTop: 6 }}>
+              </AppText>
+              <AppText variant="h3" tone="primary" style={{ marginTop: spacing.xs }}>
                 Total: {currency}
                 {item.pricing.grandTotal.toFixed(2)}
-              </Text>
-            </View>
+              </AppText>
+            </AppCard>
           )}
         />
       )}
-    </View>
+    </AppScreen>
   );
 }
-
-const styles = StyleSheet.create({
-  container: { flex: 1, padding: 16 },
-  headerRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 12 },
-  heading: { fontSize: 20, fontWeight: '700' },
-  card: { borderWidth: 1, borderRadius: 12, padding: 14 },
-  rowBetween: { flexDirection: 'row', justifyContent: 'space-between' },
-});

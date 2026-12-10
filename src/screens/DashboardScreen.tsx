@@ -1,12 +1,14 @@
-import React, { useCallback, useEffect, useState } from 'react';
 import {
-  ActivityIndicator,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+  AlertTriangle,
+  Bell,
+  DollarSign,
+  RefreshCw,
+  ShoppingCart,
+  Users,
+} from 'lucide-react-native';
+import React, { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, TouchableOpacity, View } from 'react-native';
+import { AppBadge, AppCard, AppScreen, AppText } from '../components/ui';
 import { apiFetch } from '../services/api';
 import { useAuthStore } from '../stores/useAuthStore';
 import { useTheme } from '../theme/ThemeProvider';
@@ -28,7 +30,7 @@ interface NotificationItem {
 }
 
 export function DashboardScreen() {
-  const { colors, store } = useTheme();
+  const { colors, store, spacing, radius } = useTheme();
   const user = useAuthStore((s) => s.user);
   const currency = store?.currencySymbol || '$';
 
@@ -59,161 +61,112 @@ export function DashboardScreen() {
   const flags = store?.featureFlags ? Object.entries(store.featureFlags) : [];
 
   return (
-    <ScrollView
-      style={{ flex: 1, backgroundColor: colors.background }}
-      contentContainerStyle={styles.content}
-    >
-      <View style={styles.headerRow}>
+    <AppScreen scroll contentContainerStyle={{ gap: spacing.lg }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
         <View>
-          <Text style={[styles.heading, { color: colors.text }]}>
-            Hello, {user?.name || 'Admin'}
-          </Text>
-          <Text style={[styles.subheading, { color: colors.textMuted }]}>
+          <AppText variant="h1">Hello, {user?.name || 'Admin'}</AppText>
+          <AppText variant="bodySm" tone="muted">
             {store?.name || 'Store'} · {user?.role.name}
-          </Text>
+          </AppText>
         </View>
-        <TouchableOpacity onPress={() => void loadAnalytics()}>
-          <Text style={{ color: colors.primary, fontWeight: '600', fontSize: 13 }}>
+        <TouchableOpacity
+          onPress={() => void loadAnalytics()}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}
+        >
+          <RefreshCw size={14} color={colors.primary} />
+          <AppText variant="bodySm" tone="primary" weight="600">
             Refresh
-          </Text>
+          </AppText>
         </TouchableOpacity>
       </View>
 
       {loading && !kpis ? (
-        <ActivityIndicator color={colors.primary} style={{ marginVertical: 16 }} />
+        <ActivityIndicator color={colors.primary} style={{ marginVertical: spacing.lg }} />
       ) : kpis ? (
-        <View style={styles.kpiGrid}>
-          <View
-            style={[
-              styles.kpiCard,
-              { backgroundColor: colors.surface, borderColor: colors.border },
-            ]}
-          >
-            <Text style={{ color: colors.textMuted, fontSize: 12 }}>Revenue</Text>
-            <Text style={[styles.kpiValue, { color: colors.success }]}>
-              {currency}
-              {kpis.totalRevenue.toFixed(2)}
-            </Text>
-          </View>
-
-          <View
-            style={[
-              styles.kpiCard,
-              { backgroundColor: colors.surface, borderColor: colors.border },
-            ]}
-          >
-            <Text style={{ color: colors.textMuted, fontSize: 12 }}>Orders</Text>
-            <Text style={[styles.kpiValue, { color: colors.primary }]}>
-              {kpis.totalOrders}
-            </Text>
-          </View>
-
-          <View
-            style={[
-              styles.kpiCard,
-              { backgroundColor: colors.surface, borderColor: colors.border },
-            ]}
-          >
-            <Text style={{ color: colors.textMuted, fontSize: 12 }}>Customers</Text>
-            <Text style={[styles.kpiValue, { color: colors.text }]}>
-              {kpis.totalCustomers}
-            </Text>
-          </View>
-
-          <View
-            style={[
-              styles.kpiCard,
-              { backgroundColor: colors.surface, borderColor: colors.border },
-            ]}
-          >
-            <Text style={{ color: colors.textMuted, fontSize: 12 }}>Low Stock</Text>
-            <Text style={[styles.kpiValue, { color: colors.warning }]}>
-              {kpis.lowStockProducts}
-            </Text>
-          </View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md }}>
+          {[
+            {
+              label: 'Revenue',
+              value: `${currency}${kpis.totalRevenue.toFixed(2)}`,
+              tone: 'success' as const,
+              iconColor: colors.success,
+              Icon: DollarSign,
+            },
+            {
+              label: 'Orders',
+              value: String(kpis.totalOrders),
+              tone: 'primary' as const,
+              iconColor: colors.primary,
+              Icon: ShoppingCart,
+            },
+            {
+              label: 'Customers',
+              value: String(kpis.totalCustomers),
+              tone: 'text' as const,
+              iconColor: colors.accent,
+              Icon: Users,
+            },
+            {
+              label: 'Low Stock',
+              value: String(kpis.lowStockProducts),
+              tone: 'warning' as const,
+              iconColor: colors.warning,
+              Icon: AlertTriangle,
+            },
+          ].map(({ label, value, tone, iconColor, Icon }) => (
+            <AppCard key={label} style={{ width: '48%' }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                <AppText variant="caption" tone="muted">
+                  {label}
+                </AppText>
+                <Icon size={16} color={iconColor} />
+              </View>
+              <AppText variant="h2" tone={tone} style={{ marginTop: spacing.xs }}>
+                {value}
+              </AppText>
+            </AppCard>
+          ))}
         </View>
       ) : null}
 
-      <View
-        style={[
-          styles.card,
-          { backgroundColor: colors.surface, borderColor: colors.border },
-        ]}
-      >
-        <Text style={[styles.cardTitle, { color: colors.text }]}>Recent Alerts</Text>
+      <AppCard style={{ gap: spacing.sm }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+          <Bell size={16} color={colors.primary} />
+          <AppText variant="h3">Recent Alerts</AppText>
+        </View>
         {notifications.length === 0 ? (
-          <Text style={{ color: colors.textMuted, marginTop: 6, fontSize: 13 }}>
+          <AppText variant="bodySm" tone="muted">
             No recent notifications.
-          </Text>
+          </AppText>
         ) : (
-          <View style={{ gap: 8, marginTop: 8 }}>
-            {notifications.map((n) => (
-              <View
-                key={n._id}
-                style={{
-                  borderRadius: 8,
-                  padding: 10,
-                  backgroundColor: colors.background,
-                }}
-              >
-                <Text style={{ color: colors.text, fontWeight: '600', fontSize: 13 }}>
-                  {n.title}
-                </Text>
-                <Text style={{ color: colors.textMuted, fontSize: 12, marginTop: 2 }}>
-                  {n.body}
-                </Text>
-              </View>
-            ))}
-          </View>
-        )}
-      </View>
-
-      <View
-        style={[
-          styles.card,
-          { backgroundColor: colors.surface, borderColor: colors.border },
-        ]}
-      >
-        <Text style={[styles.cardTitle, { color: colors.text }]}>Active Modules</Text>
-        <View style={styles.badgeRow}>
-          {flags.map(([key, enabled]) => (
+          notifications.map((n) => (
             <View
-              key={key}
-              style={[
-                styles.badge,
-                {
-                  borderColor: enabled ? colors.success : colors.border,
-                  backgroundColor: colors.background,
-                },
-              ]}
+              key={n._id}
+              style={{
+                borderRadius: radius.sm,
+                padding: spacing.md,
+                backgroundColor: colors.background,
+              }}
             >
-              <Text
-                style={{
-                  fontSize: 12,
-                  fontWeight: '600',
-                  color: enabled ? colors.success : colors.textMuted,
-                }}
-              >
-                {key}
-              </Text>
+              <AppText variant="bodySm" weight="600">
+                {n.title}
+              </AppText>
+              <AppText variant="caption" tone="muted" style={{ marginTop: 2 }}>
+                {n.body}
+              </AppText>
             </View>
+          ))
+        )}
+      </AppCard>
+
+      <AppCard style={{ gap: spacing.sm }}>
+        <AppText variant="h3">Active Modules</AppText>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+          {flags.map(([key, enabled]) => (
+            <AppBadge key={key} label={key} tone={enabled ? 'success' : 'neutral'} />
           ))}
         </View>
-      </View>
-    </ScrollView>
+      </AppCard>
+    </AppScreen>
   );
 }
-
-const styles = StyleSheet.create({
-  content: { padding: 16, gap: 14 },
-  headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  heading: { fontSize: 22, fontWeight: '700' },
-  subheading: { fontSize: 14, marginTop: 2 },
-  kpiGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  kpiCard: { width: '48%', borderRadius: 12, borderWidth: 1, padding: 14 },
-  kpiValue: { fontSize: 20, fontWeight: '700', marginTop: 6 },
-  card: { borderRadius: 12, borderWidth: 1, padding: 16 },
-  cardTitle: { fontSize: 16, fontWeight: '600' },
-  badgeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
-  badge: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
-});

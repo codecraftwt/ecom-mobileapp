@@ -1,21 +1,21 @@
+import { Boxes, Package, RefreshCw, ScanBarcode, Search } from 'lucide-react-native';
 import React, { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, FlatList, Image, Modal, TouchableOpacity, View } from 'react-native';
 import {
-  ActivityIndicator,
-  FlatList,
-  Image,
-  Modal,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+  AppBadge,
+  AppButton,
+  AppCard,
+  AppInput,
+  AppScreen,
+  AppText,
+  EmptyState,
+} from '../components/ui';
 import { ApiClientError, apiFetch, resolveMediaUrl } from '../services/api';
 import { useTheme } from '../theme/ThemeProvider';
 import { Product } from '../types/platform';
 
 export function CatalogScreen() {
-  const { colors, store } = useTheme();
+  const { colors, store, spacing, radius } = useTheme();
   const currency = store?.currencySymbol || '$';
 
   const [query, setQuery] = useState('');
@@ -94,64 +94,63 @@ export function CatalogScreen() {
   }
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <View style={styles.searchRow}>
-        <TextInput
+    <AppScreen>
+      <View style={{ flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.sm }}>
+        <AppInput
+          icon={Search}
           value={query}
           onChangeText={setQuery}
           placeholder="Search title, SKU, or barcode..."
-          placeholderTextColor={colors.textMuted}
-          style={[
-            styles.searchInput,
-            { backgroundColor: colors.surface, borderColor: colors.border, color: colors.text },
-          ]}
+          containerStyle={{ flex: 1, marginBottom: 0 }}
         />
-        <TouchableOpacity
-          onPress={() => void handleLookup()}
-          style={[styles.lookupBtn, { backgroundColor: colors.primary }]}
-        >
-          <Text style={{ color: colors.primaryForeground, fontWeight: '600', fontSize: 13 }}>
-            Lookup
-          </Text>
-        </TouchableOpacity>
+        <AppButton label="Lookup" icon={ScanBarcode} onPress={() => void handleLookup()} />
       </View>
 
-      <View style={styles.filterRow}>
-        <TouchableOpacity
-          onPress={() => setLowStockOnly((v) => !v)}
-          style={[
-            styles.chip,
-            {
-              borderColor: lowStockOnly ? colors.warning : colors.border,
-              backgroundColor: lowStockOnly ? colors.surface : colors.background,
-            },
-          ]}
-        >
-          <Text style={{ color: lowStockOnly ? colors.warning : colors.textMuted, fontSize: 12 }}>
-            {lowStockOnly ? 'Showing Low Stock' : 'Filter: Low Stock'}
-          </Text>
+      <View
+        style={{
+          flexDirection: 'row',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          marginBottom: spacing.md,
+        }}
+      >
+        <TouchableOpacity onPress={() => setLowStockOnly((v) => !v)}>
+          <AppBadge
+            label={lowStockOnly ? 'Showing Low Stock' : 'Filter: Low Stock'}
+            tone={lowStockOnly ? 'warning' : 'neutral'}
+          />
         </TouchableOpacity>
 
-        <TouchableOpacity onPress={() => void loadProducts()}>
-          <Text style={{ color: colors.primary, fontSize: 13, fontWeight: '600' }}>Refresh</Text>
+        <TouchableOpacity
+          onPress={() => void loadProducts()}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}
+        >
+          <RefreshCw size={14} color={colors.primary} />
+          <AppText variant="bodySm" tone="primary" weight="600">
+            Refresh
+          </AppText>
         </TouchableOpacity>
       </View>
 
       {error ? (
-        <Text style={{ color: colors.error, marginBottom: 8, fontSize: 13 }}>{error}</Text>
+        <AppText variant="bodySm" tone="error" style={{ marginBottom: spacing.sm }}>
+          {error}
+        </AppText>
       ) : null}
 
       {loading ? (
-        <ActivityIndicator color={colors.primary} style={{ marginTop: 24 }} />
+        <ActivityIndicator color={colors.primary} style={{ marginTop: spacing.xl }} />
       ) : (
         <FlatList
           data={products}
           keyExtractor={(item) => item._id}
-          contentContainerStyle={{ gap: 10, paddingBottom: 20 }}
+          contentContainerStyle={{ gap: spacing.md, paddingBottom: spacing.xl }}
           ListEmptyComponent={
-            <Text style={{ color: colors.textMuted, textAlign: 'center', marginTop: 32 }}>
-              No products found.
-            </Text>
+            <EmptyState
+              icon={Boxes}
+              title="No products found"
+              message="Add products in the Web Admin or adjust your search."
+            />
           }
           renderItem={({ item }) => {
             const totalStock = item.variants.reduce((sum, v) => sum + v.stockQty, 0);
@@ -160,42 +159,56 @@ export function CatalogScreen() {
 
             return (
               <TouchableOpacity
+                activeOpacity={0.85}
                 onPress={() => {
                   setSelectedProduct(item);
                   setSelectedSku(item.variants[0]?.sku || '');
                 }}
-                style={[
-                  styles.card,
-                  { backgroundColor: colors.surface, borderColor: colors.border },
-                ]}
               >
-                {item.images[0] ? (
-                  <Image
-                    source={{ uri: resolveMediaUrl(item.images[0]) }}
-                    style={styles.thumb}
-                  />
-                ) : null}
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.title, { color: colors.text }]}>{item.title}</Text>
-                  <Text style={{ color: colors.textMuted, fontSize: 12, marginTop: 2 }}>
-                    {item.variants.map((v) => v.sku).join(', ')}
-                  </Text>
-                  <View style={styles.metaRow}>
-                    <Text style={{ color: colors.text, fontWeight: '700' }}>
-                      {currency}
-                      {minPrice.toFixed(2)}
-                    </Text>
-                    <Text
+                <AppCard style={{ flexDirection: 'row', gap: spacing.md, alignItems: 'center' }}>
+                  {item.images[0] ? (
+                    <Image
+                      source={{ uri: resolveMediaUrl(item.images[0]) }}
+                      style={{ width: 52, height: 52, borderRadius: radius.sm }}
+                    />
+                  ) : (
+                    <View
                       style={{
-                        fontSize: 12,
-                        fontWeight: '600',
-                        color: hasLow ? colors.warning : colors.success,
+                        width: 52,
+                        height: 52,
+                        borderRadius: radius.sm,
+                        backgroundColor: colors.background,
+                        alignItems: 'center',
+                        justifyContent: 'center',
                       }}
                     >
-                      {totalStock} in stock
-                    </Text>
+                      <Package size={22} color={colors.textMuted} />
+                    </View>
+                  )}
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <AppText variant="h3">{item.title}</AppText>
+                    <AppText variant="caption" tone="muted">
+                      {item.variants.map((v) => v.sku).join(', ')}
+                    </AppText>
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        marginTop: spacing.xs,
+                      }}
+                    >
+                      <AppText variant="body" weight="700" tone="primary">
+                        {currency}
+                        {minPrice.toFixed(2)}
+                      </AppText>
+                      <AppBadge
+                        label={`${totalStock} in stock`}
+                        tone={hasLow ? 'warning' : 'success'}
+                      />
+                    </View>
                   </View>
-                </View>
+                </AppCard>
               </TouchableOpacity>
             );
           }}
@@ -203,19 +216,22 @@ export function CatalogScreen() {
       )}
 
       <Modal visible={Boolean(selectedProduct)} transparent animationType="slide">
-        <View style={styles.modalBackdrop}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' }}>
           <View
-            style={[
-              styles.modalCard,
-              { backgroundColor: colors.surface, borderColor: colors.border },
-            ]}
+            style={{
+              backgroundColor: colors.surface,
+              borderTopLeftRadius: radius.lg,
+              borderTopRightRadius: radius.lg,
+              borderWidth: 1,
+              borderColor: colors.border,
+              padding: spacing.xl,
+              gap: spacing.md,
+            }}
           >
-            <Text style={[styles.modalTitle, { color: colors.text }]}>
-              {selectedProduct?.title}
-            </Text>
-            <Text style={{ color: colors.textMuted, fontSize: 13, marginBottom: 12 }}>
+            <AppText variant="h2">{selectedProduct?.title}</AppText>
+            <AppText variant="bodySm" tone="muted">
               Select a variant to adjust stock:
-            </Text>
+            </AppText>
 
             {selectedProduct?.variants.map((v) => {
               const active = v.sku === selectedSku;
@@ -223,127 +239,54 @@ export function CatalogScreen() {
                 <TouchableOpacity
                   key={v.sku}
                   onPress={() => setSelectedSku(v.sku)}
-                  style={[
-                    styles.variantRow,
-                    {
-                      borderColor: active ? colors.primary : colors.border,
-                      backgroundColor: colors.background,
-                    },
-                  ]}
+                  style={{
+                    flexDirection: 'row',
+                    justifyContent: 'space-between',
+                    borderWidth: 1,
+                    borderColor: active ? colors.primary : colors.border,
+                    backgroundColor: colors.background,
+                    borderRadius: radius.md,
+                    padding: spacing.md,
+                  }}
                 >
-                  <Text style={{ color: colors.text, fontWeight: '600' }}>
+                  <AppText variant="bodySm" weight="600">
                     {v.sku} ({v.title})
-                  </Text>
-                  <Text style={{ color: colors.primary, fontWeight: '700' }}>
+                  </AppText>
+                  <AppText variant="bodySm" weight="700" tone="primary">
                     Qty: {v.stockQty}
-                  </Text>
+                  </AppText>
                 </TouchableOpacity>
               );
             })}
 
-            <View style={styles.adjustRow}>
-              <TouchableOpacity
-                disabled={adjusting}
+            <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+              <AppButton
+                label="-1"
+                variant="danger"
+                loading={adjusting}
                 onPress={() => void adjustStock(-1)}
-                style={[styles.adjustBtn, { borderColor: colors.error }]}
-              >
-                <Text style={{ color: colors.error, fontWeight: '700', fontSize: 16 }}>-1</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                disabled={adjusting}
+                style={{ flex: 1 }}
+              />
+              <AppButton
+                label="+1"
+                variant="outline"
+                loading={adjusting}
                 onPress={() => void adjustStock(1)}
-                style={[styles.adjustBtn, { borderColor: colors.success }]}
-              >
-                <Text style={{ color: colors.success, fontWeight: '700', fontSize: 16 }}>+1</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                disabled={adjusting}
+                style={{ flex: 1 }}
+              />
+              <AppButton
+                label="+5"
+                variant="outline"
+                loading={adjusting}
                 onPress={() => void adjustStock(5)}
-                style={[styles.adjustBtn, { borderColor: colors.primary }]}
-              >
-                <Text style={{ color: colors.primary, fontWeight: '700', fontSize: 16 }}>+5</Text>
-              </TouchableOpacity>
+                style={{ flex: 1 }}
+              />
             </View>
 
-            <TouchableOpacity
-              onPress={() => setSelectedProduct(null)}
-              style={[styles.closeBtn, { backgroundColor: colors.primary }]}
-            >
-              <Text style={{ color: colors.primaryForeground, fontWeight: '600' }}>Done</Text>
-            </TouchableOpacity>
+            <AppButton label="Done" onPress={() => setSelectedProduct(null)} fullWidth />
           </View>
         </View>
       </Modal>
-    </View>
+    </AppScreen>
   );
 }
-
-const styles = StyleSheet.create({
-  container: { flex: 1, padding: 16 },
-  searchRow: { flexDirection: 'row', gap: 8, marginBottom: 10 },
-  searchInput: {
-    flex: 1,
-    borderWidth: 1,
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    fontSize: 14,
-  },
-  lookupBtn: {
-    borderRadius: 8,
-    paddingHorizontal: 14,
-    justifyContent: 'center',
-  },
-  filterRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  chip: {
-    borderWidth: 1,
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-  },
-  card: {
-    flexDirection: 'row',
-    gap: 12,
-    borderWidth: 1,
-    borderRadius: 12,
-    padding: 12,
-    alignItems: 'center',
-  },
-  thumb: { width: 52, height: 52, borderRadius: 8 },
-  title: { fontSize: 15, fontWeight: '600' },
-  metaRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 },
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'flex-end',
-  },
-  modalCard: {
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    borderWidth: 1,
-    padding: 20,
-  },
-  modalTitle: { fontSize: 18, fontWeight: '700', marginBottom: 4 },
-  variantRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    borderWidth: 1,
-    borderRadius: 8,
-    padding: 12,
-    marginBottom: 8,
-  },
-  adjustRow: { flexDirection: 'row', gap: 10, marginVertical: 12 },
-  adjustBtn: {
-    flex: 1,
-    borderWidth: 1,
-    borderRadius: 8,
-    paddingVertical: 10,
-    alignItems: 'center',
-  },
-  closeBtn: { borderRadius: 8, paddingVertical: 12, alignItems: 'center' },
-});

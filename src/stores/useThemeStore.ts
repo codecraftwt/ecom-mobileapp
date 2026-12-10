@@ -1,6 +1,8 @@
 import { Appearance } from 'react-native';
 import { create } from 'zustand';
+import { createJSONStorage, persist } from 'zustand/middleware';
 import { apiFetch } from '../services/api';
+import { safeAsyncStorage } from '../services/storage';
 import { BootstrapPayload, StoreConfig, StoreTheme, ThemeColorTokens } from '../types/platform';
 
 const FALLBACK_LIGHT: ThemeColorTokens = {
@@ -37,51 +39,72 @@ interface ThemeState {
   store: StoreConfig | null;
   theme: StoreTheme | null;
   mode: 'light' | 'dark';
+  hasUserChosenMode: boolean;
   isLoaded: boolean;
   loadBootstrap: () => Promise<void>;
   toggleMode: () => void;
   getActiveColors: () => ThemeColorTokens;
 }
 
-export const useThemeStore = create<ThemeState>((set, get) => ({
-  store: null,
-  theme: null,
-  mode: Appearance.getColorScheme() === 'dark' ? 'dark' : 'light',
-  isLoaded: false,
+export const useThemeStore = create<ThemeState>()(
+  persist(
+    (set, get) => ({
+      store: null,
+      theme: null,
+      mode: Appearance.getColorScheme() === 'dark' ? 'dark' : 'light',
+      hasUserChosenMode: false,
+      isLoaded: false,
 
-  loadBootstrap: async () => {
-    try {
-      const res = await apiFetch<{ success: boolean; data: BootstrapPayload }>('/config/bootstrap', {
-        skipAuthRefresh: true,
-      });
-      const defaultMode = res.data.theme.defaultMode;
-      const mode: 'light' | 'dark' =
-        defaultMode === 'system'
-          ? Appearance.getColorScheme() === 'dark'
-            ? 'dark'
-            : 'light'
-          : defaultMode;
+      loadBootstrap: async () => {
+        try {
+          const res = await apiFetch<{ success: boolean; data: BootstrapPayload }>(
+            '/config/bootstrap',
+            { skipAuthRefresh: true },
+          );
+          const defaultMode = res.data.theme.defaultMode;
+          const resolvedMode: 'light' | 'dark' = get().hasUserChosenMode
+            ? get().mode
+            : defaultMode === 'system'
+              ? Appearance.getColorScheme() === 'dark'
+                ? 'dark'
+                : 'light'
+              : defaultMode;
 
-      set({
-        store: res.data.store,
-        theme: res.data.theme,
-        mode,
-        isLoaded: true,
-      });
-    } catch {
-      set({ isLoaded: true });
-    }
-  },
+          set({
+            store: res.data.store,
+            theme: res.data.theme,
+            mode: resolvedMode,
+            isLoaded: true,
+          });
+        } catch {
+          set({ isLoaded: true });
+        }
+      },
 
-  toggleMode: () => {
-    set((state) => ({ mode: state.mode === 'light' ? 'dark' : 'light' }));
-  },
+      toggleMode: () => {
+        set((state) => ({
+          mode: state.mode === 'light' ? 'dark' : 'light',
+          hasUserChosenMode: true,
+        }));
+      },
 
-  getActiveColors: () => {
-    const { theme, mode } = get();
-    if (!theme) {
-      return mode === 'dark' ? FALLBACK_DARK : FALLBACK_LIGHT;
-    }
-    return mode === 'dark' ? theme.colors.dark : theme.colors.light;
-  },
-}));
+      getActiveColors: () => {
+        const { theme, mode } = get();
+        if (!theme) {
+          return mode === 'dark' ? FALLBACK_DARK : FALLBACK_LIGHT;
+        }
+        return mode === 'dark' ? theme.colors.dark : theme.colors.light;
+      },
+    }),
+    {
+      name: 'emapp-theme-storage',
+      storage: createJSONStorage(() => safeAsyncStorage),
+      partialize: (state) => ({
+        store: state.store,
+        theme: state.theme,
+        mode: state.mode,
+        hasUserChosenMode: state.hasUserChosenMode,
+      }),
+    },
+  ),
+);

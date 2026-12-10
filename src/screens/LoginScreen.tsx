@@ -1,20 +1,19 @@
+import { ArrowRight, Lock, Mail, Store, User, UserPlus } from 'lucide-react-native';
 import React, { useState } from 'react';
+import { Image, TouchableOpacity, View } from 'react-native';
 import {
-  ActivityIndicator,
-  Image,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+  AppButton,
+  AppCard,
+  AppInput,
+  AppScreen,
+  AppText,
+} from '../components/ui';
 import { ApiClientError, resolveMediaUrl } from '../services/api';
 import { useAuthStore } from '../stores/useAuthStore';
 import { useTheme } from '../theme/ThemeProvider';
 
 export function LoginScreen() {
-  const { colors, store, theme, mode } = useTheme();
+  const { colors, store, theme, mode, radius, spacing, shadows } = useTheme();
   const login = useAuthStore((s) => s.login);
   const register = useAuthStore((s) => s.register);
 
@@ -30,8 +29,29 @@ export function LoginScreen() {
       ? theme?.branding.logoDarkUrl || theme?.branding.logoLightUrl
       : theme?.branding.logoLightUrl;
 
+  function switchMode(registerMode: boolean) {
+    setError('');
+    setIsRegister(registerMode);
+    if (registerMode) {
+      setEmail('');
+      setPassword('');
+    } else {
+      setEmail('admin@ecom.local');
+      setPassword('Admin@123456');
+    }
+  }
+
   async function handleSubmit() {
     setError('');
+    if (isRegister && name.trim().length < 2) {
+      setError('Please enter your full name.');
+      return;
+    }
+    if (!email.trim() || !password) {
+      setError('Email and password are required.');
+      return;
+    }
+
     setLoading(true);
     try {
       if (isRegister) {
@@ -47,189 +67,138 @@ export function LoginScreen() {
   }
 
   return (
-    <ScrollView
-      style={{ flex: 1, backgroundColor: colors.background }}
-      contentContainerStyle={styles.container}
-    >
-      <View
-        style={[
-          styles.card,
-          { backgroundColor: colors.surface, borderColor: colors.border },
-        ]}
-      >
+    <AppScreen scroll contentContainerStyle={{ justifyContent: 'center' }}>
+      <View style={{ alignItems: 'center', marginBottom: spacing.xl }}>
         {logoUrl ? (
           <Image
             source={{ uri: resolveMediaUrl(logoUrl) }}
-            style={styles.logo}
+            style={{ width: 68, height: 68, borderRadius: radius.md, marginBottom: spacing.md }}
             resizeMode="contain"
           />
-        ) : null}
+        ) : (
+          <View
+            style={[
+              {
+                width: 68,
+                height: 68,
+                borderRadius: radius.md,
+                backgroundColor: colors.primary,
+                alignItems: 'center',
+                justifyContent: 'center',
+                marginBottom: spacing.md,
+              },
+              shadows.md,
+            ]}
+          >
+            <Store size={30} color={colors.primaryForeground} />
+          </View>
+        )}
 
-        <Text style={[styles.title, { color: colors.text }]}>
+        <AppText variant="h1" align="center">
           {store?.name || 'E-Commerce Store'}
-        </Text>
-        <Text style={[styles.subtitle, { color: colors.textMuted }]}>
-          {isRegister ? 'Create your customer account' : store?.tagline || 'Sign in to continue'}
-        </Text>
+        </AppText>
+        <AppText variant="bodySm" tone="muted" align="center" style={{ marginTop: spacing.xs }}>
+          {store?.tagline || 'Shop or manage your store'}
+        </AppText>
+      </View>
+
+      <AppCard>
+        <View
+          style={{
+            flexDirection: 'row',
+            backgroundColor: colors.background,
+            borderRadius: radius.md,
+            borderWidth: 1,
+            borderColor: colors.border,
+            padding: spacing.xs,
+            marginBottom: spacing.lg,
+          }}
+        >
+          {[
+            { key: false, label: 'Sign In' },
+            { key: true, label: 'Create Account' },
+          ].map(({ key, label }) => {
+            const active = isRegister === key;
+            return (
+              <TouchableOpacity
+                key={label}
+                onPress={() => switchMode(key)}
+                style={{
+                  flex: 1,
+                  paddingVertical: spacing.sm,
+                  borderRadius: radius.sm,
+                  backgroundColor: active ? colors.primary : 'transparent',
+                  alignItems: 'center',
+                }}
+              >
+                <AppText
+                  variant="bodySm"
+                  weight="600"
+                  tone={active ? 'primaryForeground' : 'muted'}
+                >
+                  {label}
+                </AppText>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
 
         {error ? (
-          <View style={[styles.errorBox, { borderColor: colors.error }]}>
-            <Text style={{ color: colors.error, fontSize: 13 }}>{error}</Text>
+          <View
+            style={{
+              borderWidth: 1,
+              borderColor: colors.error,
+              backgroundColor: colors.background,
+              borderRadius: radius.sm,
+              padding: spacing.md,
+              marginBottom: spacing.md,
+            }}
+          >
+            <AppText variant="bodySm" tone="error">
+              {error}
+            </AppText>
           </View>
         ) : null}
 
         {isRegister ? (
-          <>
-            <Text style={[styles.label, { color: colors.text }]}>Full Name</Text>
-            <TextInput
-              value={name}
-              onChangeText={setName}
-              placeholder="Alex Shopper"
-              placeholderTextColor={colors.textMuted}
-              style={[
-                styles.input,
-                {
-                  backgroundColor: colors.background,
-                  borderColor: colors.border,
-                  color: colors.text,
-                },
-              ]}
-            />
-          </>
+          <AppInput
+            label="Full Name"
+            icon={User}
+            value={name}
+            onChangeText={setName}
+            placeholder="Alex Shopper"
+          />
         ) : null}
 
-        <Text style={[styles.label, { color: colors.text }]}>Email</Text>
-        <TextInput
+        <AppInput
+          label="Email Address"
+          icon={Mail}
           value={email}
           onChangeText={setEmail}
           autoCapitalize="none"
           keyboardType="email-address"
           placeholder="you@example.com"
-          placeholderTextColor={colors.textMuted}
-          style={[
-            styles.input,
-            {
-              backgroundColor: colors.background,
-              borderColor: colors.border,
-              color: colors.text,
-            },
-          ]}
         />
 
-        <Text style={[styles.label, { color: colors.text }]}>Password</Text>
-        <TextInput
+        <AppInput
+          label="Password"
+          icon={Lock}
           value={password}
           onChangeText={setPassword}
-          secureTextEntry
+          isPassword
           placeholder="••••••••"
-          placeholderTextColor={colors.textMuted}
-          style={[
-            styles.input,
-            {
-              backgroundColor: colors.background,
-              borderColor: colors.border,
-              color: colors.text,
-            },
-          ]}
         />
 
-        <TouchableOpacity
+        <AppButton
+          label={isRegister ? 'Create Customer Account' : 'Sign In'}
+          icon={isRegister ? UserPlus : ArrowRight}
           onPress={() => void handleSubmit()}
-          disabled={loading}
-          style={[styles.button, { backgroundColor: colors.primary }]}
-        >
-          {loading ? (
-            <ActivityIndicator color={colors.primaryForeground} />
-          ) : (
-            <Text style={[styles.buttonText, { color: colors.primaryForeground }]}>
-              {isRegister ? 'Create Account' : 'Sign In'}
-            </Text>
-          )}
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          onPress={() => {
-            setError('');
-            setIsRegister((v) => {
-              const next = !v;
-              if (next) {
-                setEmail('');
-                setPassword('');
-              } else {
-                setEmail('admin@ecom.local');
-                setPassword('Admin@123456');
-              }
-              return next;
-            });
-          }}
-          style={{ marginTop: 16, alignItems: 'center' }}
-        >
-          <Text style={{ color: colors.primary, fontSize: 13, fontWeight: '600' }}>
-            {isRegister
-              ? 'Already have an account? Sign In'
-              : 'New customer? Create an account'}
-          </Text>
-        </TouchableOpacity>
-      </View>
-    </ScrollView>
+          loading={loading}
+          fullWidth
+          size="lg"
+          style={{ marginTop: spacing.xs }}
+        />
+      </AppCard>
+    </AppScreen>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flexGrow: 1,
-    justifyContent: 'center',
-    padding: 20,
-  },
-  card: {
-    borderRadius: 16,
-    borderWidth: 1,
-    padding: 24,
-  },
-  logo: {
-    width: 56,
-    height: 56,
-    alignSelf: 'center',
-    marginBottom: 12,
-  },
-  title: {
-    fontSize: 22,
-    fontWeight: '700',
-    textAlign: 'center',
-  },
-  subtitle: {
-    fontSize: 14,
-    textAlign: 'center',
-    marginTop: 4,
-    marginBottom: 20,
-  },
-  errorBox: {
-    borderWidth: 1,
-    borderRadius: 8,
-    padding: 10,
-    marginBottom: 14,
-  },
-  label: {
-    fontSize: 13,
-    fontWeight: '600',
-    marginBottom: 6,
-  },
-  input: {
-    borderWidth: 1,
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 15,
-    marginBottom: 14,
-  },
-  button: {
-    borderRadius: 8,
-    paddingVertical: 12,
-    alignItems: 'center',
-    marginTop: 4,
-  },
-  buttonText: {
-    fontSize: 15,
-    fontWeight: '600',
-  },
-});

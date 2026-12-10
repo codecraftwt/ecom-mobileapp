@@ -1,14 +1,16 @@
+import { ClipboardList, Truck } from 'lucide-react-native';
 import React, { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, FlatList, Modal, TouchableOpacity, View } from 'react-native';
 import {
-  ActivityIndicator,
-  FlatList,
-  Modal,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+  AppBadge,
+  AppButton,
+  AppCard,
+  AppInput,
+  AppScreen,
+  AppText,
+  type BadgeTone,
+  EmptyState,
+} from '../components/ui';
 import { ApiClientError, apiFetch } from '../services/api';
 import { useTheme } from '../theme/ThemeProvider';
 import { Order, OrderStatus } from '../types/platform';
@@ -31,8 +33,18 @@ const NEXT_STATUSES: Record<OrderStatus, OrderStatus[]> = {
   refunded: [],
 };
 
+const STATUS_TONE: Record<OrderStatus, BadgeTone> = {
+  pending: 'warning',
+  confirmed: 'primary',
+  processing: 'primary',
+  shipped: 'primary',
+  delivered: 'success',
+  cancelled: 'error',
+  refunded: 'error',
+};
+
 export function OrdersScreen() {
-  const { colors, store } = useTheme();
+  const { colors, store, spacing, radius } = useTheme();
   const currency = store?.currencySymbol || '$';
 
   const [statusFilter, setStatusFilter] = useState('');
@@ -89,174 +101,152 @@ export function OrdersScreen() {
   }
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <View style={styles.filterRow}>
+    <AppScreen>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginBottom: spacing.md }}>
         {STATUS_FILTERS.map((f) => {
           const active = statusFilter === f.value;
           return (
             <TouchableOpacity
               key={f.label}
               onPress={() => setStatusFilter(f.value)}
-              style={[
-                styles.chip,
-                {
-                  borderColor: active ? colors.primary : colors.border,
-                  backgroundColor: active ? colors.primary : colors.surface,
-                },
-              ]}
+              style={{
+                borderWidth: 1,
+                borderRadius: radius.full,
+                paddingHorizontal: spacing.md,
+                paddingVertical: spacing.xs + 2,
+                borderColor: active ? colors.primary : colors.border,
+                backgroundColor: active ? colors.primary : colors.surface,
+              }}
             >
-              <Text
-                style={{
-                  fontSize: 12,
-                  fontWeight: '600',
-                  color: active ? colors.primaryForeground : colors.textMuted,
-                }}
+              <AppText
+                variant="caption"
+                weight="600"
+                tone={active ? 'primaryForeground' : 'muted'}
               >
                 {f.label}
-              </Text>
+              </AppText>
             </TouchableOpacity>
           );
         })}
       </View>
 
-      {error ? <Text style={{ color: colors.error, marginBottom: 8 }}>{error}</Text> : null}
+      {error ? (
+        <AppText variant="bodySm" tone="error" style={{ marginBottom: spacing.sm }}>
+          {error}
+        </AppText>
+      ) : null}
 
       {loading ? (
-        <ActivityIndicator color={colors.primary} style={{ marginTop: 24 }} />
+        <ActivityIndicator color={colors.primary} style={{ marginTop: spacing.xl }} />
       ) : (
         <FlatList
           data={orders}
           keyExtractor={(item) => item._id}
-          contentContainerStyle={{ gap: 10, paddingBottom: 20 }}
+          contentContainerStyle={{ gap: spacing.md, paddingBottom: spacing.xl }}
           ListEmptyComponent={
-            <Text style={{ color: colors.textMuted, textAlign: 'center', marginTop: 32 }}>
-              No orders found.
-            </Text>
+            <EmptyState
+              icon={ClipboardList}
+              title="No orders found"
+              message="Orders matching the selected status will appear here."
+            />
           }
           renderItem={({ item }) => (
             <TouchableOpacity
+              activeOpacity={0.85}
               onPress={() => {
                 setSelectedOrder(item);
                 setTrackingNumber(item.fulfillment.trackingNumber || '');
               }}
-              style={[
-                styles.card,
-                { backgroundColor: colors.surface, borderColor: colors.border },
-              ]}
             >
-              <View style={styles.rowBetween}>
-                <Text style={[styles.orderNo, { color: colors.text }]}>{item.orderNumber}</Text>
-                <Text style={{ color: colors.primary, fontWeight: '700', textTransform: 'capitalize' }}>
-                  {item.status}
-                </Text>
-              </View>
-              <Text style={{ color: colors.textMuted, fontSize: 13, marginTop: 4 }}>
-                {item.customer?.name || item.shippingAddress.name} · {item.items.length} item(s)
-              </Text>
-              <Text style={{ color: colors.text, fontWeight: '700', marginTop: 6 }}>
-                {currency}
-                {item.pricing.grandTotal.toFixed(2)}
-              </Text>
+              <AppCard style={{ gap: spacing.xs }}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <AppText variant="h3">{item.orderNumber}</AppText>
+                  <AppBadge label={item.status.toUpperCase()} tone={STATUS_TONE[item.status]} />
+                </View>
+                <AppText variant="bodySm" tone="muted">
+                  {item.customer?.name || item.shippingAddress.name} · {item.items.length} item(s)
+                </AppText>
+                <AppText variant="h3" tone="primary" style={{ marginTop: spacing.xs }}>
+                  {currency}
+                  {item.pricing.grandTotal.toFixed(2)}
+                </AppText>
+              </AppCard>
             </TouchableOpacity>
           )}
         />
       )}
 
       <Modal visible={Boolean(selectedOrder)} transparent animationType="slide">
-        <View style={styles.modalBackdrop}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' }}>
           <View
-            style={[
-              styles.modalCard,
-              { backgroundColor: colors.surface, borderColor: colors.border },
-            ]}
+            style={{
+              backgroundColor: colors.surface,
+              borderTopLeftRadius: radius.lg,
+              borderTopRightRadius: radius.lg,
+              borderWidth: 1,
+              borderColor: colors.border,
+              padding: spacing.xl,
+              gap: spacing.md,
+            }}
           >
-            <Text style={[styles.modalTitle, { color: colors.text }]}>
-              {selectedOrder?.orderNumber} ({selectedOrder?.status})
-            </Text>
-            <Text style={{ color: colors.textMuted, fontSize: 13, marginBottom: 10 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+              <AppText variant="h2">{selectedOrder?.orderNumber}</AppText>
+              {selectedOrder ? (
+                <AppBadge
+                  label={selectedOrder.status.toUpperCase()}
+                  tone={STATUS_TONE[selectedOrder.status]}
+                />
+              ) : null}
+            </View>
+
+            <AppText variant="bodySm" tone="muted">
               {selectedOrder?.shippingAddress.name} · {selectedOrder?.shippingAddress.city},{' '}
               {selectedOrder?.shippingAddress.state}
-            </Text>
+            </AppText>
 
-            {selectedOrder?.items.map((it) => (
-              <View key={it.sku} style={styles.rowBetween}>
-                <Text style={{ color: colors.text, fontSize: 13 }}>
-                  {it.title} × {it.quantity}
-                </Text>
-                <Text style={{ color: colors.text, fontWeight: '600', fontSize: 13 }}>
-                  {currency}
-                  {it.subtotal.toFixed(2)}
-                </Text>
-              </View>
-            ))}
+            <View style={{ gap: spacing.xs }}>
+              {selectedOrder?.items.map((it) => (
+                <View key={it.sku} style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                  <AppText variant="bodySm">
+                    {it.title} × {it.quantity}
+                  </AppText>
+                  <AppText variant="bodySm" weight="600">
+                    {currency}
+                    {it.subtotal.toFixed(2)}
+                  </AppText>
+                </View>
+              ))}
+            </View>
 
             {selectedOrder && NEXT_STATUSES[selectedOrder.status].length > 0 ? (
-              <View style={{ marginTop: 14, gap: 8 }}>
-                <TextInput
+              <View style={{ gap: spacing.sm }}>
+                <AppInput
+                  icon={Truck}
                   value={trackingNumber}
                   onChangeText={setTrackingNumber}
                   placeholder="Tracking # (optional)"
-                  placeholderTextColor={colors.textMuted}
-                  style={[
-                    styles.input,
-                    { backgroundColor: colors.background, borderColor: colors.border, color: colors.text },
-                  ]}
+                  containerStyle={{ marginBottom: 0 }}
                 />
 
-                <View style={styles.actionRow}>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
                   {NEXT_STATUSES[selectedOrder.status].map((next) => (
-                    <TouchableOpacity
+                    <AppButton
                       key={next}
-                      disabled={updating}
+                      label={next.toUpperCase()}
+                      size="sm"
+                      loading={updating}
+                      variant={next === 'cancelled' ? 'danger' : 'outline'}
                       onPress={() => void updateStatus(next)}
-                      style={[
-                        styles.actionBtn,
-                        {
-                          borderColor: next === 'cancelled' ? colors.error : colors.primary,
-                        },
-                      ]}
-                    >
-                      <Text
-                        style={{
-                          color: next === 'cancelled' ? colors.error : colors.primary,
-                          fontWeight: '600',
-                          textTransform: 'capitalize',
-                          fontSize: 12,
-                        }}
-                      >
-                        {next}
-                      </Text>
-                    </TouchableOpacity>
+                    />
                   ))}
                 </View>
               </View>
             ) : null}
 
-            <TouchableOpacity
-              onPress={() => setSelectedOrder(null)}
-              style={[styles.closeBtn, { backgroundColor: colors.primary }]}
-            >
-              <Text style={{ color: colors.primaryForeground, fontWeight: '600' }}>Close</Text>
-            </TouchableOpacity>
+            <AppButton label="Close" onPress={() => setSelectedOrder(null)} fullWidth />
           </View>
         </View>
       </Modal>
-    </View>
+    </AppScreen>
   );
 }
-
-const styles = StyleSheet.create({
-  container: { flex: 1, padding: 16 },
-  filterRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 12 },
-  chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },
-  card: { borderWidth: 1, borderRadius: 12, padding: 14 },
-  rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  orderNo: { fontSize: 15, fontWeight: '700' },
-  modalBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
-  modalCard: { borderTopLeftRadius: 20, borderTopRightRadius: 20, borderWidth: 1, padding: 20 },
-  modalTitle: { fontSize: 18, fontWeight: '700', marginBottom: 4 },
-  input: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8, fontSize: 14 },
-  actionRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  actionBtn: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8 },
-  closeBtn: { borderRadius: 8, paddingVertical: 12, alignItems: 'center', marginTop: 14 },
-});

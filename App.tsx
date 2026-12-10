@@ -1,73 +1,73 @@
-import React, { useState } from 'react';
 import {
-  Image,
-  StatusBar,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+  Boxes,
+  ClipboardList,
+  LayoutDashboard,
+  Package,
+  Settings,
+  ShoppingBag,
+  ShoppingCart,
+  User,
+} from 'lucide-react-native';
+import React, { useState } from 'react';
+import { StatusBar, TouchableOpacity, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { AppHeader, AppText } from './src/components/ui';
 import { CatalogScreen } from './src/screens/CatalogScreen';
 import { DashboardScreen } from './src/screens/DashboardScreen';
 import { LoginScreen } from './src/screens/LoginScreen';
 import { OrdersScreen } from './src/screens/OrdersScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
+import { SplashScreen } from './src/screens/SplashScreen';
 import { CartScreen } from './src/screens/customer/CartScreen';
 import { MyOrdersScreen } from './src/screens/customer/MyOrdersScreen';
+import { ProductDetailScreen } from './src/screens/customer/ProductDetailScreen';
 import { ShopScreen } from './src/screens/customer/ShopScreen';
-import { resolveMediaUrl } from './src/services/api';
 import { useAuthStore } from './src/stores/useAuthStore';
 import { ThemeProvider, useTheme } from './src/theme/ThemeProvider';
+import { Product } from './src/types/platform';
 
 type AdminTab = 'dashboard' | 'orders' | 'catalog' | 'settings';
 type CustomerTab = 'shop' | 'cart' | 'myOrders' | 'account';
 
 function AppShell() {
-  const { colors, mode, store, theme } = useTheme();
+  const { colors, mode, isLoaded, toggleMode } = useTheme();
   const user = useAuthStore((s) => s.user);
+  const hasHydrated = useAuthStore((s) => s.hasHydrated);
   const [adminTab, setAdminTab] = useState<AdminTab>('dashboard');
   const [customerTab, setCustomerTab] = useState<CustomerTab>('shop');
+  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
 
   const isCustomer = user?.role.slug === 'customer';
 
-  const logoUrl =
-    mode === 'dark'
-      ? theme?.branding.logoDarkUrl || theme?.branding.logoLightUrl
-      : theme?.branding.logoLightUrl;
+  if (!isLoaded || !hasHydrated) {
+    return <SplashScreen />;
+  }
 
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
       <StatusBar barStyle={mode === 'dark' ? 'light-content' : 'dark-content'} />
 
       {!user ? (
         <LoginScreen />
+      ) : isCustomer && selectedProduct ? (
+        <ProductDetailScreen
+          product={selectedProduct}
+          onBack={() => setSelectedProduct(null)}
+          onAddedToCart={() => setSelectedProduct(null)}
+        />
       ) : (
-        <View style={styles.flex}>
-          <View
-            style={[
-              styles.header,
-              { backgroundColor: colors.surface, borderBottomColor: colors.border },
-            ]}
-          >
-            <View style={styles.brandRow}>
-              {logoUrl ? (
-                <Image
-                  source={{ uri: resolveMediaUrl(logoUrl) }}
-                  style={styles.headerLogo}
-                  resizeMode="contain"
-                />
-              ) : null}
-              <Text style={[styles.headerTitle, { color: colors.text }]}>
-                {store?.name || (isCustomer ? 'Shop' : 'Admin')}
-              </Text>
-            </View>
-          </View>
+        <View style={{ flex: 1 }}>
+          <AppHeader
+            subtitle={isCustomer ? 'Customer Storefront' : `${user.role.name} Portal`}
+            onToggleTheme={toggleMode}
+          />
 
           {isCustomer ? (
             <>
-              <View style={styles.flex}>
-                {customerTab === 'shop' && <ShopScreen />}
+              <View style={{ flex: 1 }}>
+                {customerTab === 'shop' && (
+                  <ShopScreen onSelectProduct={(p) => setSelectedProduct(p)} />
+                )}
                 {customerTab === 'cart' && (
                   <CartScreen onOrderPlaced={() => setCustomerTab('myOrders')} />
                 )}
@@ -76,34 +76,42 @@ function AppShell() {
               </View>
 
               <View
-                style={[
-                  styles.tabBar,
-                  { backgroundColor: colors.surface, borderTopColor: colors.border },
-                ]}
+                style={{
+                  height: 64,
+                  backgroundColor: colors.surface,
+                  borderTopWidth: 1,
+                  borderTopColor: colors.border,
+                  flexDirection: 'row',
+                }}
               >
                 {(
                   [
-                    { key: 'shop', label: 'Shop' },
-                    { key: 'cart', label: 'Cart' },
-                    { key: 'myOrders', label: 'My Orders' },
-                    { key: 'account', label: 'Account' },
+                    { key: 'shop', label: 'Shop', Icon: ShoppingBag },
+                    { key: 'cart', label: 'Cart', Icon: ShoppingCart },
+                    { key: 'myOrders', label: 'Orders', Icon: Package },
+                    { key: 'account', label: 'Account', Icon: User },
                   ] as const
-                ).map(({ key, label }) => {
+                ).map(({ key, label, Icon }) => {
                   const active = customerTab === key;
                   return (
                     <TouchableOpacity
                       key={key}
                       onPress={() => setCustomerTab(key)}
-                      style={styles.tabItem}
+                      style={{
+                        flex: 1,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: 3,
+                      }}
                     >
-                      <Text
-                        style={{
-                          color: active ? colors.primary : colors.textMuted,
-                          fontWeight: active ? '700' : '500',
-                        }}
+                      <Icon size={19} color={active ? colors.primary : colors.textMuted} />
+                      <AppText
+                        variant="caption"
+                        weight={active ? '700' : '500'}
+                        tone={active ? 'primary' : 'muted'}
                       >
                         {label}
-                      </Text>
+                      </AppText>
                     </TouchableOpacity>
                   );
                 })}
@@ -111,7 +119,7 @@ function AppShell() {
             </>
           ) : (
             <>
-              <View style={styles.flex}>
+              <View style={{ flex: 1 }}>
                 {adminTab === 'dashboard' && <DashboardScreen />}
                 {adminTab === 'orders' && <OrdersScreen />}
                 {adminTab === 'catalog' && <CatalogScreen />}
@@ -119,28 +127,42 @@ function AppShell() {
               </View>
 
               <View
-                style={[
-                  styles.tabBar,
-                  { backgroundColor: colors.surface, borderTopColor: colors.border },
-                ]}
+                style={{
+                  height: 64,
+                  backgroundColor: colors.surface,
+                  borderTopWidth: 1,
+                  borderTopColor: colors.border,
+                  flexDirection: 'row',
+                }}
               >
-                {(['dashboard', 'orders', 'catalog', 'settings'] as const).map((key) => {
+                {(
+                  [
+                    { key: 'dashboard', label: 'Home', Icon: LayoutDashboard },
+                    { key: 'orders', label: 'Orders', Icon: ClipboardList },
+                    { key: 'catalog', label: 'Catalog', Icon: Boxes },
+                    { key: 'settings', label: 'Settings', Icon: Settings },
+                  ] as const
+                ).map(({ key, label, Icon }) => {
                   const active = adminTab === key;
                   return (
                     <TouchableOpacity
                       key={key}
                       onPress={() => setAdminTab(key)}
-                      style={styles.tabItem}
+                      style={{
+                        flex: 1,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: 3,
+                      }}
                     >
-                      <Text
-                        style={{
-                          color: active ? colors.primary : colors.textMuted,
-                          fontWeight: active ? '700' : '500',
-                          textTransform: 'capitalize',
-                        }}
+                      <Icon size={19} color={active ? colors.primary : colors.textMuted} />
+                      <AppText
+                        variant="caption"
+                        weight={active ? '700' : '500'}
+                        tone={active ? 'primary' : 'muted'}
                       >
-                        {key}
-                      </Text>
+                        {label}
+                      </AppText>
                     </TouchableOpacity>
                   );
                 })}
@@ -162,39 +184,5 @@ export function App() {
     </SafeAreaProvider>
   );
 }
-
-const styles = StyleSheet.create({
-  safe: { flex: 1 },
-  flex: { flex: 1 },
-  header: {
-    height: 54,
-    borderBottomWidth: 1,
-    paddingHorizontal: 16,
-    justifyContent: 'center',
-  },
-  brandRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  headerLogo: {
-    width: 28,
-    height: 28,
-  },
-  headerTitle: {
-    fontSize: 17,
-    fontWeight: '700',
-  },
-  tabBar: {
-    height: 56,
-    borderTopWidth: 1,
-    flexDirection: 'row',
-  },
-  tabItem: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-});
 
 export default App;

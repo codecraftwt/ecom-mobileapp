@@ -1,14 +1,14 @@
+import { CheckCircle2, MapPin, Minus, Plus, ShoppingCart, Tag } from 'lucide-react-native';
 import React, { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, Alert, TouchableOpacity, View } from 'react-native';
 import {
-  ActivityIndicator,
-  Alert,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+  AppButton,
+  AppCard,
+  AppInput,
+  AppScreen,
+  AppText,
+  EmptyState,
+} from '../../components/ui';
 import { ApiClientError, apiFetch } from '../../services/api';
 import { useAuthStore } from '../../stores/useAuthStore';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -24,7 +24,7 @@ interface CartItem {
 }
 
 export function CartScreen({ onOrderPlaced }: { onOrderPlaced: () => void }) {
-  const { colors, store } = useTheme();
+  const { colors, store, spacing, radius } = useTheme();
   const user = useAuthStore((s) => s.user);
   const currency = store?.currencySymbol || '$';
 
@@ -34,6 +34,7 @@ export function CartScreen({ onOrderPlaced }: { onOrderPlaced: () => void }) {
   const [checkingOut, setCheckingOut] = useState(false);
 
   const [couponCode, setCouponCode] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState<'cod' | 'stripe' | 'razorpay'>('cod');
   const [line1, setLine1] = useState('123 Main Street');
   const [city, setCity] = useState('Austin');
   const [stateName, setStateName] = useState('TX');
@@ -94,7 +95,7 @@ export function CartScreen({ onOrderPlaced }: { onOrderPlaced: () => void }) {
               postalCode,
               country,
             },
-            paymentMethod: 'cod',
+            paymentMethod,
             couponCode: couponCode.trim() || undefined,
           }),
         },
@@ -112,161 +113,180 @@ export function CartScreen({ onOrderPlaced }: { onOrderPlaced: () => void }) {
 
   if (loading) {
     return (
-      <View style={[styles.center, { backgroundColor: colors.background }]}>
-        <ActivityIndicator color={colors.primary} />
-      </View>
+      <AppScreen>
+        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
+          <ActivityIndicator color={colors.primary} />
+        </View>
+      </AppScreen>
+    );
+  }
+
+  if (items.length === 0) {
+    return (
+      <AppScreen>
+        <EmptyState
+          icon={ShoppingCart}
+          title="Your cart is empty"
+          message="Explore the Shop tab to add products to your cart."
+        />
+      </AppScreen>
     );
   }
 
   return (
-    <ScrollView
-      style={{ flex: 1, backgroundColor: colors.background }}
-      contentContainerStyle={styles.container}
-    >
-      {items.length === 0 ? (
-        <Text style={{ color: colors.textMuted, textAlign: 'center', marginTop: 40 }}>
-          Your cart is empty. Browse Shop to add items!
-        </Text>
-      ) : (
-        <>
-          {items.map((item) => (
-            <View
-              key={item.sku}
-              style={[
-                styles.card,
-                { backgroundColor: colors.surface, borderColor: colors.border },
-              ]}
-            >
-              <View style={{ flex: 1 }}>
-                <Text style={{ color: colors.text, fontWeight: '600' }}>{item.title}</Text>
-                <Text style={{ color: colors.textMuted, fontSize: 12 }}>
-                  {item.variantTitle} · {currency}
-                  {item.price.toFixed(2)}
-                </Text>
-              </View>
-              <View style={styles.qtyRow}>
-                <TouchableOpacity
-                  onPress={() => void updateQty(item, item.quantity - 1)}
-                  style={[styles.qtyBtn, { borderColor: colors.border }]}
-                >
-                  <Text style={{ color: colors.text }}>-</Text>
-                </TouchableOpacity>
-                <Text style={{ color: colors.text, fontWeight: '700' }}>{item.quantity}</Text>
-                <TouchableOpacity
-                  onPress={() => void updateQty(item, item.quantity + 1)}
-                  style={[styles.qtyBtn, { borderColor: colors.border }]}
-                >
-                  <Text style={{ color: colors.text }}>+</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-          ))}
-
-          <View
-            style={[
-              styles.card,
-              {
-                backgroundColor: colors.surface,
-                borderColor: colors.border,
-                flexDirection: 'column',
-                alignItems: 'stretch',
-                gap: 8,
-              },
-            ]}
-          >
-            <Text style={{ color: colors.text, fontWeight: '700' }}>Shipping & Promo</Text>
-            <TextInput
-              value={line1}
-              onChangeText={setLine1}
-              placeholder="Street address"
-              placeholderTextColor={colors.textMuted}
-              style={[styles.input, { borderColor: colors.border, color: colors.text }]}
-            />
-            <View style={{ flexDirection: 'row', gap: 8 }}>
-              <TextInput
-                value={city}
-                onChangeText={setCity}
-                placeholder="City"
-                placeholderTextColor={colors.textMuted}
-                style={[styles.input, { flex: 1, borderColor: colors.border, color: colors.text }]}
-              />
-              <TextInput
-                value={stateName}
-                onChangeText={setStateName}
-                placeholder="State"
-                placeholderTextColor={colors.textMuted}
-                style={[styles.input, { flex: 1, borderColor: colors.border, color: colors.text }]}
-              />
-            </View>
-            <View style={{ flexDirection: 'row', gap: 8 }}>
-              <TextInput
-                value={postalCode}
-                onChangeText={setPostalCode}
-                placeholder="Postal Code"
-                placeholderTextColor={colors.textMuted}
-                style={[styles.input, { flex: 1, borderColor: colors.border, color: colors.text }]}
-              />
-              <TextInput
-                value={country}
-                onChangeText={setCountry}
-                placeholder="Country"
-                placeholderTextColor={colors.textMuted}
-                style={[styles.input, { flex: 1, borderColor: colors.border, color: colors.text }]}
-              />
-            </View>
-            <TextInput
-              value={couponCode}
-              onChangeText={setCouponCode}
-              autoCapitalize="characters"
-              placeholder="Coupon code (optional)"
-              placeholderTextColor={colors.textMuted}
-              style={[styles.input, { borderColor: colors.border, color: colors.text }]}
-            />
-
-            <View style={styles.totalRow}>
-              <Text style={{ color: colors.text, fontWeight: '700', fontSize: 16 }}>Subtotal</Text>
-              <Text style={{ color: colors.primary, fontWeight: '700', fontSize: 16 }}>
-                {currency}
-                {subtotal.toFixed(2)}
-              </Text>
-            </View>
-
-            <TouchableOpacity
-              disabled={checkingOut}
-              onPress={() => void placeOrder()}
-              style={[styles.checkoutBtn, { backgroundColor: colors.primary }]}
-            >
-              <Text style={{ color: colors.primaryForeground, fontWeight: '700' }}>
-                {checkingOut ? 'Placing Order...' : 'Place Order (COD)'}
-              </Text>
-            </TouchableOpacity>
+    <AppScreen scroll contentContainerStyle={{ gap: spacing.md }}>
+      {items.map((item) => (
+        <AppCard
+          key={item.sku}
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: spacing.md,
+          }}
+        >
+          <View style={{ flex: 1 }}>
+            <AppText variant="body" weight="600">
+              {item.title}
+            </AppText>
+            <AppText variant="caption" tone="muted">
+              {item.variantTitle} · {currency}
+              {item.price.toFixed(2)}
+            </AppText>
           </View>
-        </>
-      )}
-    </ScrollView>
+
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+            <AppButton
+              label=""
+              icon={Minus}
+              size="sm"
+              variant="outline"
+              onPress={() => void updateQty(item, item.quantity - 1)}
+            />
+            <AppText variant="h3">{item.quantity}</AppText>
+            <AppButton
+              label=""
+              icon={Plus}
+              size="sm"
+              variant="outline"
+              onPress={() => void updateQty(item, item.quantity + 1)}
+            />
+          </View>
+        </AppCard>
+      ))}
+
+      <AppCard style={{ gap: spacing.sm }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+          <MapPin size={16} color={colors.primary} />
+          <AppText variant="h3">Shipping & Payment</AppText>
+        </View>
+
+        <AppInput
+          label="Street Address"
+          value={line1}
+          onChangeText={setLine1}
+          containerStyle={{ marginBottom: spacing.xs }}
+        />
+
+        <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+          <AppInput
+            label="City"
+            value={city}
+            onChangeText={setCity}
+            containerStyle={{ flex: 1, marginBottom: spacing.xs }}
+          />
+          <AppInput
+            label="State"
+            value={stateName}
+            onChangeText={setStateName}
+            containerStyle={{ flex: 1, marginBottom: spacing.xs }}
+          />
+        </View>
+
+        <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+          <AppInput
+            label="Postal Code"
+            value={postalCode}
+            onChangeText={setPostalCode}
+            containerStyle={{ flex: 1, marginBottom: spacing.xs }}
+          />
+          <AppInput
+            label="Country"
+            value={country}
+            onChangeText={setCountry}
+            containerStyle={{ flex: 1, marginBottom: spacing.xs }}
+          />
+        </View>
+
+        <AppInput
+          label="Promo Code (optional)"
+          icon={Tag}
+          value={couponCode}
+          onChangeText={setCouponCode}
+          autoCapitalize="characters"
+          placeholder="SAVE20"
+          containerStyle={{ marginBottom: spacing.xs }}
+        />
+
+        <AppText variant="bodySm" weight="600" style={{ marginTop: spacing.xs }}>
+          Payment Method
+        </AppText>
+        <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+          {(['cod', 'stripe', 'razorpay'] as const).map((method) => {
+            const active = paymentMethod === method;
+            return (
+              <TouchableOpacity
+                key={method}
+                onPress={() => setPaymentMethod(method)}
+                style={{
+                  flex: 1,
+                  paddingVertical: spacing.sm,
+                  borderRadius: radius.sm,
+                  borderWidth: 1,
+                  borderColor: active ? colors.primary : colors.border,
+                  backgroundColor: active ? colors.primary : colors.background,
+                  alignItems: 'center',
+                }}
+              >
+                <AppText
+                  variant="caption"
+                  weight="600"
+                  tone={active ? 'primaryForeground' : 'muted'}
+                  style={{ textTransform: 'uppercase' }}
+                >
+                  {method}
+                </AppText>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+
+        <View
+          style={{
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            borderTopWidth: 1,
+            borderTopColor: colors.border,
+            paddingTop: spacing.md,
+            marginTop: spacing.sm,
+          }}
+        >
+          <AppText variant="h3">Subtotal</AppText>
+          <AppText variant="h2" tone="primary">
+            {currency}
+            {subtotal.toFixed(2)}
+          </AppText>
+        </View>
+
+        <AppButton
+          label={`Place Order (${paymentMethod.toUpperCase()})`}
+          icon={CheckCircle2}
+          loading={checkingOut}
+          onPress={() => void placeOrder()}
+          fullWidth
+          size="lg"
+        />
+      </AppCard>
+    </AppScreen>
   );
 }
-
-const styles = StyleSheet.create({
-  center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  container: { padding: 16, gap: 12 },
-  card: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderRadius: 12,
-    padding: 14,
-  },
-  qtyRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  qtyBtn: {
-    borderWidth: 1,
-    borderRadius: 6,
-    width: 28,
-    height: 28,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  input: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 8, fontSize: 14 },
-  totalRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 },
-  checkoutBtn: { borderRadius: 8, paddingVertical: 12, alignItems: 'center', marginTop: 4 },
-});

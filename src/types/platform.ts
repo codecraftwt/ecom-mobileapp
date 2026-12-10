@@ -74,15 +74,20 @@ export interface ProductVariant {
   sku: string;
   title: string;
   price: number;
+  compareAtPrice?: number;
   stockQty: number;
   lowStockThreshold: number;
   barcode?: string;
+  imageUrl?: string;
 }
 
 export interface Product {
   _id: string;
   title: string;
   slug: string;
+  description?: string;
+  categories?: Array<{ _id: string; name: string; slug: string }>;
+  tags?: string[];
   images: string[];
   variants: ProductVariant[];
   status: 'draft' | 'active' | 'archived';

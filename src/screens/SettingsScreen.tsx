@@ -1,84 +1,55 @@
+import { LogOut, Moon, RefreshCw, Sun, UserCheck } from 'lucide-react-native';
 import React from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { View } from 'react-native';
+import { AppBadge, AppButton, AppCard, AppScreen, AppText } from '../components/ui';
 import { useAuthStore } from '../stores/useAuthStore';
 import { useTheme } from '../theme/ThemeProvider';
 
 export function SettingsScreen() {
-  const { colors, mode, toggleMode, refreshConfig } = useTheme();
+  const { mode, toggleMode, refreshConfig, spacing } = useTheme();
   const { user, logout } = useAuthStore();
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <View
-        style={[
-          styles.card,
-          { backgroundColor: colors.surface, borderColor: colors.border },
-        ]}
-      >
-        <Text style={[styles.cardTitle, { color: colors.text }]}>Account</Text>
-        <Text style={{ color: colors.text, marginTop: 6 }}>{user?.name}</Text>
-        <Text style={{ color: colors.textMuted, fontSize: 13 }}>{user?.email}</Text>
-        <Text style={{ color: colors.accent, fontSize: 13, marginTop: 4 }}>
-          Role: {user?.role.name}
-        </Text>
-      </View>
+    <AppScreen scroll contentContainerStyle={{ gap: spacing.md }}>
+      <AppCard style={{ gap: spacing.xs }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+          <UserCheck size={16} />
+          <AppText variant="h3">Account</AppText>
+        </View>
+        <AppText variant="body" weight="600" style={{ marginTop: spacing.xs }}>
+          {user?.name}
+        </AppText>
+        <AppText variant="bodySm" tone="muted">
+          {user?.email}
+        </AppText>
+        <View style={{ marginTop: spacing.xs }}>
+          <AppBadge label={user?.role.name || 'Member'} tone="primary" />
+        </View>
+      </AppCard>
 
-      <TouchableOpacity
+      <AppButton
+        label={`Appearance: ${mode === 'light' ? 'Light Mode' : 'Dark Mode'}`}
+        icon={mode === 'light' ? Moon : Sun}
+        variant="outline"
         onPress={toggleMode}
-        style={[
-          styles.actionBtn,
-          { backgroundColor: colors.surface, borderColor: colors.border },
-        ]}
-      >
-        <Text style={{ color: colors.text, fontWeight: '600' }}>
-          Appearance: {mode === 'light' ? 'Light Mode' : 'Dark Mode'} (Tap to switch)
-        </Text>
-      </TouchableOpacity>
+        fullWidth
+      />
 
-      <TouchableOpacity
+      <AppButton
+        label="Sync Store Theme & Config"
+        icon={RefreshCw}
+        variant="outline"
         onPress={() => void refreshConfig()}
-        style={[
-          styles.actionBtn,
-          { backgroundColor: colors.surface, borderColor: colors.border },
-        ]}
-      >
-        <Text style={{ color: colors.primary, fontWeight: '600' }}>
-          Sync Store Theme & Config
-        </Text>
-      </TouchableOpacity>
+        fullWidth
+      />
 
-      <TouchableOpacity
+      <AppButton
+        label="Sign Out"
+        icon={LogOut}
+        variant="danger"
         onPress={() => void logout()}
-        style={[
-          styles.actionBtn,
-          { backgroundColor: colors.surface, borderColor: colors.error },
-        ]}
-      >
-        <Text style={{ color: colors.error, fontWeight: '600' }}>Sign Out</Text>
-      </TouchableOpacity>
-    </View>
+        fullWidth
+      />
+    </AppScreen>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    padding: 16,
-    gap: 12,
-  },
-  card: {
-    borderRadius: 12,
-    borderWidth: 1,
-    padding: 16,
-  },
-  cardTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  actionBtn: {
-    borderRadius: 10,
-    borderWidth: 1,
-    padding: 14,
-    alignItems: 'center',
-  },
-});
