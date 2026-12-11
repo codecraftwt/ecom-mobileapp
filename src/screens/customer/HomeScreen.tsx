@@ -36,12 +36,16 @@ import {
 import { useUnreadUpdates } from '../../hooks/useUnreadUpdates';
 import { useNavStore } from '../../navigation/useNavStore';
 import { useAuthStore } from '../../stores/useAuthStore';
-import { useCatalogStore } from '../../stores/useCatalogStore';
+import { fetchProduct, useCatalogStore } from '../../stores/useCatalogStore';
 import { useOrdersStore } from '../../stores/useOrdersStore';
+import { useMessagesStore } from '../../stores/useMessagesStore';
 import { useShopper } from '../../stores/useShopperStore';
+import { toast } from '../../stores/useToastStore';
 import { VIVID } from '../../theme/palette';
 import { useTheme } from '../../theme/ThemeProvider';
+import { StoreBanner } from '../../types/platform';
 import { mix } from '../../utils/color';
+import { errorMessage } from '../../utils/errors';
 import { formatMoney } from '../../utils/format';
 import { galleryImages, summarize } from '../../utils/product';
 
@@ -52,6 +56,25 @@ const MAX_BANNERS = 4;
 
 /** The header owns the brand colour, so banners contrast with it. */
 const BANNER_COLORS = [VIVID.violet, VIVID.teal, VIVID.orange, VIVID.blue];
+
+async function openBanner(banner: StoreBanner) {
+  const { push } = useNavStore.getState();
+  const { linkType, linkValue = '', linkTitle } = banner;
+  if (linkType === 'category') {
+    push({ name: 'listing', title: linkTitle, categoryId: linkValue });
+  } else if (linkType === 'search') {
+    push({ name: 'listing', title: linkValue, q: linkValue });
+  } else if (linkType === 'offers') {
+    push({ name: 'listing', title: 'Offers', minDiscount: 1 });
+  } else if (linkType === 'product') {
+    const known = useCatalogStore.getState().products.find((p) => p._id === linkValue);
+    try {
+      push({ name: 'product', product: known ?? (await fetchProduct(linkValue)) });
+    } catch (err) {
+      toast.error(errorMessage(err));
+    }
+  }
+}
 
 function HomeHeader() {
   const { tints, store, spacing } = useTheme();
@@ -205,8 +228,9 @@ export function HomeScreen() {
   const { colors, mode, store, tints, spacing } = useTheme();
   const push = useNavStore((s) => s.push);
   const openTab = useNavStore((s) => s.openTab);
-  const { products, categories, status, load } = useCatalogStore();
+  const { products, categories, banners: storeBanners, status, load } = useCatalogStore();
   const loadOrders = useOrdersStore((s) => s.load);
+  const loadMessages = useMessagesStore((s) => s.load);
   const recentlyViewed = useShopper((s) => s.recentlyViewed);
 
   const deals = useMemo(
@@ -232,6 +256,18 @@ export function HomeScreen() {
   const shelves = filledCategories.filter(({ items }) => items.length >= 3);
 
   const banners = useMemo<Banner[]>(() => {
+    if (storeBanners.length > 0) {
+      return storeBanners.map((b) => ({
+        id: b._id,
+        title: b.title,
+        subtitle: b.subtitle,
+        cta: b.linkType === 'none' ? '' : b.ctaLabel,
+        imageUrl: b.imageUrl,
+        imageTitle: b.linkTitle,
+        ...VIVID[b.color],
+        onPress: () => void openBanner(b),
+      }));
+    }
     const slides: Array<Omit<Banner, 'from' | 'to'>> = [];
     if (deals.length >= 2) {
       slides.push({
@@ -262,7 +298,7 @@ export function HomeScreen() {
       });
     });
     return slides.map((slide, i) => ({ ...slide, ...BANNER_COLORS[i % BANNER_COLORS.length] }));
-  }, [deals, products, push, store]);
+  }, [deals, products, push, store, storeBanners]);
 
   const showShelves = products.length >= SHELF_MIN_CATALOG;
   const viewed = recentlyViewed.filter((v) => products.some((p) => p._id === v._id));
@@ -420,7 +456,7 @@ export function HomeScreen() {
       padded={false}
       header={<HomeHeader />}
       onRefresh={async () => {
-        await Promise.all([load(), loadOrders()]);
+        await Promise.all([load(), loadOrders(), loadMessages()]);
       }}
       style={{ backgroundColor: mix(colors.background, colors.primary, 0.05) }}
       contentContainerStyle={{ paddingTop: spacing.lg, gap: spacing.xl }}

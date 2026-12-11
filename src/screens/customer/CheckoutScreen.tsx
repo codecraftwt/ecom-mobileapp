@@ -29,6 +29,7 @@ import { useShopper } from '../../stores/useShopperStore';
 import { toast } from '../../stores/useToastStore';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Order, PaymentMethod } from '../../types/platform';
+import { deliveryFee } from '../../utils/delivery';
 import { errorMessage } from '../../utils/errors';
 import { formatMoney, plural } from '../../utils/format';
 import { PAYMENT_LABEL } from '../../utils/orderStatus';
@@ -75,7 +76,8 @@ export function CheckoutScreen() {
     tax?.enabled && !tax.pricesIncludeTax
       ? Number(((taxable * tax.ratePercent) / 100).toFixed(2))
       : 0;
-  const total = Number(Math.max(0, taxable + taxAmount).toFixed(2));
+  const delivery = appliedCoupon?.freeShipping ? 0 : deliveryFee(store, taxable);
+  const total = Number((taxable + taxAmount + delivery).toFixed(2));
   const code = (appliedCoupon?.code || couponCode).trim();
 
   async function applyCoupon() {
@@ -365,7 +367,9 @@ export function CheckoutScreen() {
             ...(taxAmount > 0
               ? [{ label: `Tax (${tax?.ratePercent}%)`, amount: taxAmount }]
               : []),
-            { label: 'Delivery', text: 'Free', tone: 'success' },
+            delivery > 0
+              ? { label: 'Delivery', amount: delivery }
+              : { label: 'Delivery', text: 'Free', tone: 'success' as const },
           ]}
           totalLabel="Total"
           total={total}

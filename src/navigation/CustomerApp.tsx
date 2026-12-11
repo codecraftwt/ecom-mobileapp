@@ -19,6 +19,7 @@ import { SearchScreen } from '../screens/customer/SearchScreen';
 import { WishlistScreen } from '../screens/customer/WishlistScreen';
 import { selectCartCount, useCartStore } from '../stores/useCartStore';
 import { useCatalogStore } from '../stores/useCatalogStore';
+import { useMessagesStore } from '../stores/useMessagesStore';
 import { useOrdersStore } from '../stores/useOrdersStore';
 import { useShopper, useShopperStore } from '../stores/useShopperStore';
 import { useTheme } from '../theme/ThemeProvider';
@@ -90,6 +91,7 @@ export function CustomerApp() {
     void useCatalogStore.getState().load();
     void useCartStore.getState().load();
     void useOrdersStore.getState().load();
+    void useMessagesStore.getState().load();
     void useShopperStore.getState().sync();
     const sub = BackHandler.addEventListener('hardwareBackPress', () =>
       useNavStore.getState().back(),

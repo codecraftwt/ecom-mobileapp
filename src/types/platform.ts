@@ -58,6 +58,23 @@ export interface StoreConfig {
     ratePercent: number;
     pricesIncludeTax: boolean;
   };
+  shippingConfig?: {
+    flatFee: number;
+    /** Order value from which delivery is free. 0 means never. */
+    freeAbove: number;
+  };
+}
+
+export interface StoreBanner {
+  _id: string;
+  title: string;
+  subtitle: string;
+  ctaLabel: string;
+  imageUrl?: string;
+  color: 'violet' | 'teal' | 'orange' | 'blue';
+  linkType: 'none' | 'product' | 'category' | 'offers' | 'search';
+  linkValue?: string;
+  linkTitle: string;
 }
 
 export interface BootstrapPayload {

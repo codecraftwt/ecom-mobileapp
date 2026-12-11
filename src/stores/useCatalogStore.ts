@@ -1,10 +1,12 @@
 import { create } from 'zustand';
 import { apiFetch } from '../services/api';
-import { Category, Product } from '../types/platform';
+import { Category, Product, StoreBanner } from '../types/platform';
 
 interface CatalogState {
   products: Product[];
   categories: Category[];
+  /** Set up by the store in its admin panel. Often empty. */
+  banners: StoreBanner[];
   status: 'idle' | 'loading' | 'ready' | 'error';
   load: () => Promise<void>;
 }
@@ -30,16 +32,21 @@ export async function fetchProduct(id: string): Promise<Product> {
 export const useCatalogStore = create<CatalogState>()((set) => ({
   products: [],
   categories: [],
+  banners: [],
   status: 'idle',
 
   load: async () => {
     set((s) => ({ status: s.status === 'ready' ? 'ready' : 'loading' }));
     try {
-      const [products, categories] = await Promise.all([
+      const [products, categories, banners] = await Promise.all([
         fetchProducts(),
         apiFetch<{ success: boolean; data: Category[] }>('/storefront/categories'),
+        // Home has its own banners to fall back on, so these may fail.
+        apiFetch<{ success: boolean; data: StoreBanner[] }>('/storefront/banners')
+          .then((res) => res.data)
+          .catch(() => []),
       ]);
-      set({ products, categories: categories.data, status: 'ready' });
+      set({ products, categories: categories.data, banners, status: 'ready' });
     } catch {
       // A failed refresh keeps whatever is already on screen.
       set((s) => ({ status: s.products.length > 0 ? 'ready' : 'error' }));

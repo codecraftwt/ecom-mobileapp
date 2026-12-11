@@ -4,7 +4,6 @@ import {
   BadgePercent,
   CreditCard,
   type LucideIcon,
-  MessageSquareText,
   Share2,
   ShoppingBag,
   TicketPercent,
@@ -23,7 +22,13 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { PriceRow, ProductImage, ProductRail, WishlistButton } from '../../components/commerce';
+import {
+  PriceRow,
+  ProductImage,
+  ProductRail,
+  ProductReviews,
+  WishlistButton,
+} from '../../components/commerce';
 import {
   AppBadge,
   AppButton,
@@ -240,6 +245,14 @@ export function ProductDetailScreen({ product: initial }: { product: Product }) 
     }
   }
 
+  const shipping = store?.shippingConfig;
+  let deliveryText = 'Free delivery';
+  if (shipping?.flatFee) {
+    deliveryText = `Delivery ${formatMoney(shipping.flatFee, store)}`;
+    if (shipping.freeAbove > 0) {
+      deliveryText += `, free from ${formatMoney(shipping.freeAbove, store)}`;
+    }
+  }
   const details: Array<[string, string]> = [
     ...(product.categories?.length
       ? [['Category', product.categories.map((c) => c.name).join(', ')] as [string, string]]
@@ -404,7 +417,7 @@ export function ProductDetailScreen({ product: initial }: { product: Product }) 
           {store?.featureFlags.coupons ? (
             <InfoLine icon={TicketPercent} text="Have a promo code? Add it at checkout" />
           ) : null}
-          <InfoLine icon={Truck} text="Free delivery" />
+          <InfoLine icon={Truck} text={deliveryText} />
           {store?.featureFlags.codEnabled ? (
             <InfoLine icon={Banknote} text="Cash on delivery available" />
           ) : null}
@@ -454,13 +467,7 @@ export function ProductDetailScreen({ product: initial }: { product: Product }) 
 
         {store?.featureFlags.reviews ? (
           <Section>
-            <AppText variant="h3">Ratings and reviews</AppText>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-              <MessageSquareText size={22} color={colors.textMuted} strokeWidth={1.5} />
-              <AppText variant="bodySm" tone="muted" style={{ flex: 1 }}>
-                No reviews for this product yet.
-              </AppText>
-            </View>
+            <ProductReviews productId={product._id} />
           </Section>
         ) : null}
 

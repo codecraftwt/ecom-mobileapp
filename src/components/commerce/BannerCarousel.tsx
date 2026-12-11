@@ -10,6 +10,7 @@ export interface Banner {
   id: string;
   title: string;
   subtitle: string;
+  /** Empty when the banner leads nowhere. */
   cta: string;
   imageUrl?: string;
   imageTitle: string;
@@ -64,7 +65,7 @@ export function BannerCarousel({ banners }: { banners: Banner[] }) {
             key={banner.id}
             onPress={banner.onPress}
             scaleTo={0.985}
-            accessibilityLabel={`${banner.title}. ${banner.subtitle}. ${banner.cta}`}
+            accessibilityLabel={[banner.title, banner.subtitle, banner.cta].filter(Boolean).join('. ')}
           >
             <GradientView
               from={banner.from}
@@ -87,36 +88,40 @@ export function BannerCarousel({ banners }: { banners: Banner[] }) {
                 >
                   {banner.title}
                 </AppText>
-                <AppText
-                  variant="bodySm"
-                  numberOfLines={1}
-                  style={{ color: 'rgba(255,255,255,0.86)', marginTop: 6 }}
-                >
-                  {banner.subtitle}
-                </AppText>
-                <View
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    alignSelf: 'flex-start',
-                    gap: 6,
-                    marginTop: spacing.md,
-                    paddingHorizontal: spacing.md + 2,
-                    height: 34,
-                    borderRadius: radius.full,
-                    backgroundColor: '#FFFFFF',
-                  }}
-                >
+                {banner.subtitle ? (
                   <AppText
                     variant="bodySm"
-                    weight="600"
-                    maxFontSizeMultiplier={1.1}
-                    style={{ color: '#1C1420' }}
+                    numberOfLines={1}
+                    style={{ color: 'rgba(255,255,255,0.86)', marginTop: 6 }}
                   >
-                    {banner.cta}
+                    {banner.subtitle}
                   </AppText>
-                  <ArrowRight size={14} color="#1C1420" />
-                </View>
+                ) : null}
+                {banner.cta ? (
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      alignSelf: 'flex-start',
+                      gap: 6,
+                      marginTop: spacing.md,
+                      paddingHorizontal: spacing.md + 2,
+                      height: 34,
+                      borderRadius: radius.full,
+                      backgroundColor: '#FFFFFF',
+                    }}
+                  >
+                    <AppText
+                      variant="bodySm"
+                      weight="600"
+                      maxFontSizeMultiplier={1.1}
+                      style={{ color: '#1C1420' }}
+                    >
+                      {banner.cta}
+                    </AppText>
+                    <ArrowRight size={14} color="#1C1420" />
+                  </View>
+                ) : null}
               </View>
               <ProductImage
                 uri={banner.imageUrl}

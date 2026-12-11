@@ -12,6 +12,7 @@ export {
   useProductGrid,
 } from './ProductCard';
 export { ProductImage } from './ProductImage';
+export { ProductReviews } from './ProductReviews';
 export { SearchBarButton } from './SearchBarButton';
 export { Suggestions } from './Suggestions';
 export { WishlistButton } from './WishlistButton';

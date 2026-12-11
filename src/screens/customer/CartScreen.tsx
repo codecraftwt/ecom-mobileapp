@@ -25,6 +25,7 @@ import { toast } from '../../stores/useToastStore';
 import { VIVID } from '../../theme/palette';
 import { useTheme } from '../../theme/ThemeProvider';
 import { CartItem } from '../../types/platform';
+import { deliveryFee } from '../../utils/delivery';
 import { errorMessage } from '../../utils/errors';
 import { formatMoney, plural } from '../../utils/format';
 import { discountPercent } from '../../utils/product';
@@ -166,6 +167,15 @@ export function CartScreen() {
       ? sum + (variant!.compareAtPrice! - variant!.price) * item.quantity
       : sum;
   }, 0);
+  const delivery = deliveryFee(store, subtotal);
+  const freeAbove = store?.shippingConfig?.freeAbove ?? 0;
+  let deliveryNote = 'Delivery is free on this order';
+  if (delivery > 0) {
+    deliveryNote =
+      freeAbove > 0
+        ? `Add ${formatMoney(freeAbove - subtotal, store)} more for free delivery`
+        : `Delivery costs ${formatMoney(delivery, store)}`;
+  }
   const blocked = items.some((i) => i.stockQty !== undefined && i.quantity > i.stockQty);
 
   let body: React.ReactNode;
@@ -203,7 +213,7 @@ export function CartScreen() {
         >
           <Truck size={22} color="#FFFFFF" strokeWidth={1.8} />
           <AppText weight="600" style={{ flex: 1, color: '#FFFFFF' }}>
-            Delivery is free on this order
+            {deliveryNote}
           </AppText>
         </GradientView>
         {items.map((item) => (
@@ -219,10 +229,12 @@ export function CartScreen() {
                     { label: 'Discount', amount: -savings, tone: 'success' as const },
                   ]
                 : [{ label: plural(count, 'item'), amount: subtotal }]),
-              { label: 'Delivery', text: 'Free', tone: 'success' },
+              delivery > 0
+                ? { label: 'Delivery', amount: delivery }
+                : { label: 'Delivery', text: 'Free', tone: 'success' as const },
             ]}
-            totalLabel="Subtotal"
-            total={subtotal}
+            totalLabel={delivery > 0 ? 'Total' : 'Subtotal'}
+            total={subtotal + delivery}
           />
         </AppCard>
         <Suggestions title="You might also like" excludeIds={items.map((i) => i.productId)} />
@@ -255,13 +267,17 @@ export function CartScreen() {
         items.length > 0 ? (
           <StickyFooter insetBottom={false}>
             <View style={{ flex: 1 }}>
-              <AppText variant="h2">{formatMoney(subtotal, store)}</AppText>
+              <AppText variant="h2">{formatMoney(subtotal + delivery, store)}</AppText>
               <AppText
                 variant="caption"
                 tone={savings > 0 ? 'success' : 'muted'}
                 numberOfLines={1}
               >
-                {savings > 0 ? `You save ${formatMoney(savings, store)}` : 'Free delivery'}
+                {savings > 0
+                  ? `You save ${formatMoney(savings, store)}`
+                  : delivery > 0
+                    ? 'Including delivery'
+                    : 'Free delivery'}
               </AppText>
             </View>
             <AppButton

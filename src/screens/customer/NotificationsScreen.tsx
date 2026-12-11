@@ -1,4 +1,4 @@
-import { BadgePercent, BellOff } from 'lucide-react-native';
+import { BadgePercent, BellOff, MessageCircle } from 'lucide-react-native';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -14,6 +14,7 @@ import {
 } from '../../components/ui';
 import { useNavStore } from '../../navigation/useNavStore';
 import { useCatalogStore } from '../../stores/useCatalogStore';
+import { useMessagesStore } from '../../stores/useMessagesStore';
 import { useOrdersStore } from '../../stores/useOrdersStore';
 import { useShopper, useShopperStore } from '../../stores/useShopperStore';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -21,10 +22,7 @@ import { formatDateTime } from '../../utils/format';
 import { ORDER_STATUS, orderUpdates } from '../../utils/orderStatus';
 import { summarize } from '../../utils/product';
 
-/**
- * Updates come from the shopper's own orders. The API's /notifications feed is written for
- * staff and lists every customer's orders, so it must not be shown here.
- */
+/** Steps of the shopper's own orders, messages the store sent them, and current offers. */
 export function NotificationsScreen() {
   const { colors, tints, spacing, radius } = useTheme();
   const insets = useSafeAreaInsets();
@@ -36,11 +34,26 @@ export function NotificationsScreen() {
   const seenAt = useShopper((s) => s.updatesSeenAt);
   // Frozen on open, so unread markers stay visible while the list is being read.
   const [seenBefore] = useState(seenAt);
-  const [tab, setTab] = useState<'orders' | 'offers'>('orders');
+  const [tab, setTab] = useState<'orders' | 'messages' | 'offers'>('orders');
 
   useEffect(() => {
     load().finally(() => useShopperStore.getState().markUpdatesSeen());
   }, [load]);
+
+  const { messages, status: messagesStatus, load: loadMessages } = useMessagesStore();
+  useEffect(() => {
+    void loadMessages();
+  }, [loadMessages]);
+
+  // Like the order markers, "new" stays visible until the screen is left.
+  const [newIds, setNewIds] = useState<string[]>([]);
+  useEffect(() => {
+    if (tab !== 'messages') return;
+    const unread = messages.filter((m) => !m.isRead).map((m) => m._id);
+    if (unread.length === 0) return;
+    setNewIds((ids) => [...new Set([...ids, ...unread])]);
+    void useMessagesStore.getState().markAllRead();
+  }, [tab, messages]);
 
   const updates = useMemo(() => orderUpdates(orders), [orders]);
   const offers = useMemo(
@@ -108,11 +121,42 @@ export function NotificationsScreen() {
     });
   }
 
+  function renderMessages() {
+    if (messagesStatus === 'error') return <ErrorState onRetry={() => void loadMessages()} />;
+    if (messagesStatus !== 'ready') return <SkeletonList />;
+    if (messages.length === 0) {
+      return (
+        <EmptyState
+          icon={MessageCircle}
+          title="No messages"
+          message="News and offers from the store will show up here."
+        />
+      );
+    }
+    return messages.map((message) => (
+      <View
+        key={message._id}
+        style={{
+          gap: 2,
+          padding: spacing.lg,
+          borderRadius: radius.lg,
+          backgroundColor: newIds.includes(message._id) ? tints.primarySoft : colors.surface,
+        }}
+      >
+        <AppText weight="600">{message.title}</AppText>
+        <AppText variant="bodySm">{message.body}</AppText>
+        <AppText variant="caption" tone="muted">
+          {formatDateTime(message.createdAt)}
+        </AppText>
+      </View>
+    ));
+  }
+
   return (
     <AppScreen
       scroll
       onRefresh={async () => {
-        await Promise.all([load(), loadCatalog()]);
+        await Promise.all([load(), loadMessages(), loadCatalog()]);
       }}
       header={<ScreenHeader title="Notifications" onBack={pop} />}
       contentContainerStyle={{ gap: spacing.md, paddingBottom: insets.bottom + spacing.lg }}
@@ -121,12 +165,15 @@ export function NotificationsScreen() {
         value={tab}
         onChange={setTab}
         options={[
-          { value: 'orders', label: 'Order updates' },
+          { value: 'orders', label: 'Orders' },
+          { value: 'messages', label: 'Messages' },
           { value: 'offers', label: 'Offers' },
         ]}
       />
       {tab === 'orders' ? (
         renderUpdates()
+      ) : tab === 'messages' ? (
+        renderMessages()
       ) : offers.length > 0 ? (
         <ProductGrid products={offers} />
       ) : (
