@@ -10,10 +10,10 @@ import {
   ConfirmSheet,
   EmptyState,
   ErrorState,
-  GradientView,
   IconButton,
   QuantityStepper,
   ScreenHeader,
+  SectionTitle,
   SkeletonList,
   StickyFooter,
 } from '../../components/ui';
@@ -22,7 +22,6 @@ import { cartKey, selectCartCount, useCartStore } from '../../stores/useCartStor
 import { fetchProduct, useCatalogStore } from '../../stores/useCatalogStore';
 import { useShopper, useShopperStore } from '../../stores/useShopperStore';
 import { toast } from '../../stores/useToastStore';
-import { VIVID } from '../../theme/palette';
 import { useTheme } from '../../theme/ThemeProvider';
 import { CartItem } from '../../types/platform';
 import { deliveryFee } from '../../utils/delivery';
@@ -151,7 +150,7 @@ function BagLine({ item }: { item: CartItem }) {
 }
 
 export function CartScreen() {
-  const { store, radius, spacing } = useTheme();
+  const { colors, tints, store, radius, spacing } = useTheme();
   const push = useNavStore((s) => s.push);
   const openTab = useNavStore((s) => s.openTab);
   const { items, subtotal, status, load, clear } = useCartStore();
@@ -199,10 +198,9 @@ export function CartScreen() {
   } else {
     body = (
       <>
-        <GradientView
-          from={VIVID.teal.from}
-          to={VIVID.teal.to}
+        <View
           style={{
+            backgroundColor: tints.cream,
             flexDirection: 'row',
             alignItems: 'center',
             gap: spacing.md,
@@ -211,16 +209,27 @@ export function CartScreen() {
             borderRadius: radius.lg,
           }}
         >
-          <Truck size={22} color="#FFFFFF" strokeWidth={1.8} />
-          <AppText weight="600" style={{ flex: 1, color: '#FFFFFF' }}>
+          <View
+            style={{
+              width: 36,
+              height: 36,
+              borderRadius: radius.sm,
+              backgroundColor: colors.accent,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Truck size={19} color="#1A1A1A" strokeWidth={2} />
+          </View>
+          <AppText weight="600" style={{ flex: 1 }}>
             {deliveryNote}
           </AppText>
-        </GradientView>
+        </View>
         {items.map((item) => (
           <BagLine key={cartKey(item.productId, item.sku)} item={item} />
         ))}
         <AppCard style={{ gap: spacing.md }}>
-          <AppText variant="h3">Price details</AppText>
+          <SectionTitle>Price details</SectionTitle>
           <PriceSummary
             lines={[
               ...(savings > 0
@@ -255,7 +264,7 @@ export function CartScreen() {
               <IconButton
                 icon={Trash2}
                 size={20}
-                color="#FFFFFF"
+                color={colors.text}
                 label="Empty bag"
                 onPress={() => setConfirmClear(true)}
               />

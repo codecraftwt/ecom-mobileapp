@@ -23,7 +23,8 @@ export const AppInput = forwardRef<AppInputRef, AppInputProps>(function AppInput
   const [focused, setFocused] = useState(false);
   const [hidden, setHidden] = useState(isPassword);
 
-  const borderColor = error ? colors.error : focused ? colors.primary : colors.border;
+  // Filled field at rest; it lifts onto the surface with a brand outline while typing.
+  const borderColor = error ? colors.error : focused ? colors.text : 'transparent';
 
   return (
     <View style={[{ marginBottom: spacing.lg }, containerStyle]}>
@@ -37,17 +38,17 @@ export const AppInput = forwardRef<AppInputRef, AppInputProps>(function AppInput
         style={{
           flexDirection: 'row',
           alignItems: 'center',
-          minHeight: 50,
+          minHeight: 52,
           borderWidth: 1.5,
           borderColor,
           borderRadius: radius.md,
-          backgroundColor: error ? tints.errorSoft : colors.surface,
-          paddingHorizontal: spacing.md,
+          backgroundColor: error ? tints.errorSoft : focused ? colors.surface : tints.sunken,
+          paddingHorizontal: spacing.md + 2,
           gap: spacing.sm + 2,
         }}
       >
         {Icon ? (
-          <Icon size={18} color={focused ? colors.primary : colors.textMuted} strokeWidth={1.8} />
+          <Icon size={18} color={focused ? colors.text : colors.textMuted} strokeWidth={1.8} />
         ) : null}
 
         <TextInput

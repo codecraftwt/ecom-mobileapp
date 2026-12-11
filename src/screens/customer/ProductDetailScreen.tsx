@@ -22,6 +22,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import {
   PriceRow,
   ProductImage,
@@ -54,12 +55,36 @@ import { activeVariants, discountPercent, galleryImages, summarize } from '../..
 const HEADER_HEIGHT = 56;
 
 function InfoLine({ icon: Icon, text }: { icon: LucideIcon; text: string }) {
-  const { colors, spacing } = useTheme();
+  const { colors, radius, spacing } = useTheme();
   return (
     <View style={{ flexDirection: 'row', gap: spacing.md, alignItems: 'center' }}>
-      <Icon size={19} color={colors.primary} strokeWidth={1.7} />
+      <View
+        style={{
+          width: 34,
+          height: 34,
+          borderRadius: radius.sm,
+          backgroundColor: colors.accent,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <Icon size={17} color="#1A1A1A" strokeWidth={1.9} />
+      </View>
       <AppText variant="bodySm" style={{ flex: 1 }}>
         {text}
+      </AppText>
+    </View>
+  );
+}
+
+/** Section title with a short brand-yellow bar in front of it. */
+function SectionTitle({ children }: { children: string }) {
+  const { colors, spacing } = useTheme();
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+      <View style={{ width: 4, height: 18, borderRadius: 2, backgroundColor: colors.accent }} />
+      <AppText variant="h3" accessibilityRole="header">
+        {children}
       </AppText>
     </View>
   );
@@ -124,7 +149,7 @@ function ImageViewer({
         <IconButton
           icon={X}
           label="Close photos"
-          color="#1C1420"
+          color="#1A1A1A"
           onPress={onClose}
           style={{ position: 'absolute', top: insets.top + 6, right: 10 }}
         />
@@ -292,17 +317,39 @@ export function ProductDetailScreen({ product: initial }: { product: Product }) 
                   onPress={() => setViewerOpen(true)}
                   accessibilityRole="imagebutton"
                   accessibilityLabel={`${product.title}, photo ${i + 1} of ${images.length || 1}`}
+                  // The photo starts below the top buttons, so the yellow fade never covers it.
+                  style={{
+                    width,
+                    paddingTop: insets.top + HEADER_HEIGHT,
+                    backgroundColor: uri ? tints.sunken : undefined,
+                  }}
                 >
                   <ProductImage
                     uri={uri}
                     title={product.title}
                     resizeMode="contain"
                     iconSize={104}
-                    style={{ width, height: galleryHeight + insets.top, paddingTop: insets.top }}
+                    style={{ width, height: galleryHeight - HEADER_HEIGHT + spacing.lg }}
                   />
                 </Pressable>
               ))}
             </ScrollView>
+
+            {/* Soft brand-yellow fade behind the top buttons, melting into the photo. */}
+            <Svg
+              pointerEvents="none"
+              width={width}
+              height={insets.top + HEADER_HEIGHT}
+              style={{ position: 'absolute', top: 0, left: 0 }}
+            >
+              <Defs>
+                <LinearGradient id="pdpTopFade" x1="0" y1="0" x2="0" y2="1">
+                  <Stop offset="0" stopColor={colors.accent} stopOpacity={mode === 'dark' ? 0.22 : 0.55} />
+                  <Stop offset="1" stopColor={colors.accent} stopOpacity={0} />
+                </LinearGradient>
+              </Defs>
+              <Rect width={width} height={insets.top + HEADER_HEIGHT} fill="url(#pdpTopFade)" />
+            </Svg>
 
             {images.length > 1 ? (
               <View
@@ -321,7 +368,7 @@ export function ProductDetailScreen({ product: initial }: { product: Product }) 
                       width: i === imageIndex ? 20 : 6,
                       height: 6,
                       borderRadius: radius.full,
-                      backgroundColor: i === imageIndex ? colors.primary : colors.textMuted,
+                      backgroundColor: i === imageIndex ? colors.text : colors.textMuted,
                       opacity: i === imageIndex ? 1 : 0.4,
                     }}
                   />
@@ -371,7 +418,7 @@ export function ProductDetailScreen({ product: initial }: { product: Product }) 
         <Section>
           {variants.length > 1 ? (
             <>
-              <AppText variant="h3">Choose an option</AppText>
+              <SectionTitle>Choose an option</SectionTitle>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
                 {variants.map((v) => (
                   <Chip
@@ -395,7 +442,7 @@ export function ProductDetailScreen({ product: initial }: { product: Product }) 
             }}
           >
             <View>
-              <AppText variant="h3">Quantity</AppText>
+              <SectionTitle>Quantity</SectionTitle>
               {cartLine ? (
                 <AppText variant="caption" tone="muted">
                   {cartLine.quantity} in your bag
@@ -407,7 +454,7 @@ export function ProductDetailScreen({ product: initial }: { product: Product }) 
         </Section>
 
         <Section>
-          <AppText variant="h3">Offers and delivery</AppText>
+          <SectionTitle>Offers and delivery</SectionTitle>
           {discount > 0 && variant?.compareAtPrice ? (
             <InfoLine
               icon={BadgePercent}
@@ -427,7 +474,7 @@ export function ProductDetailScreen({ product: initial }: { product: Product }) 
         </Section>
 
         <Section>
-          <AppText variant="h3">Product details</AppText>
+          <SectionTitle>Product details</SectionTitle>
           {product.description?.trim() ? (
             <AppText tone="muted">{product.description.trim()}</AppText>
           ) : null}
@@ -499,7 +546,18 @@ export function ProductDetailScreen({ product: initial }: { product: Product }) 
             borderBottomColor: colors.border,
             opacity: headerOpacity,
           }}
-        />
+        >
+          {/* The same soft yellow fade as the top of the photo, so the bar matches it. */}
+          <Svg width={width} height={insets.top + HEADER_HEIGHT}>
+            <Defs>
+              <LinearGradient id="pdpBarFade" x1="0" y1="0" x2="0" y2="1">
+                <Stop offset="0" stopColor={colors.accent} stopOpacity={mode === 'dark' ? 0.22 : 0.55} />
+                <Stop offset="1" stopColor={colors.accent} stopOpacity={mode === 'dark' ? 0.06 : 0.14} />
+              </LinearGradient>
+            </Defs>
+            <Rect width={width} height={insets.top + HEADER_HEIGHT} fill="url(#pdpBarFade)" />
+          </Svg>
+        </Animated.View>
         <View
           pointerEvents="box-none"
           style={{

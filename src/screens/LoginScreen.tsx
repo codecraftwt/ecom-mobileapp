@@ -19,7 +19,7 @@ import { errorMessage } from '../utils/errors';
 type Mode = 'signIn' | 'register';
 
 export function LoginScreen() {
-  const { colors, tints, store, radius, spacing } = useTheme();
+  const { colors, tints, store, radius, spacing, mode: themeMode } = useTheme();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const login = useAuthStore((s) => s.login);
@@ -81,10 +81,11 @@ export function LoginScreen() {
       style={{ backgroundColor: colors.surface }}
       contentContainerStyle={{ paddingBottom: insets.bottom + spacing.xl }}
     >
-      <StatusBar barStyle="light-content" />
+      <StatusBar barStyle={themeMode === 'dark' ? 'light-content' : 'dark-content'} />
       <GradientView
-        from={tints.heroFrom}
-        to={tints.heroTo}
+        vertical
+        from={tints.headerTop}
+        to={tints.headerBottom}
         style={{
           minHeight: Math.round(height * 0.32),
           justifyContent: 'space-between',
@@ -95,10 +96,10 @@ export function LoginScreen() {
         }}
       >
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-          <View style={{ borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.16)', padding: 3 }}>
+          <View style={{ borderRadius: 12, backgroundColor: colors.surface, padding: 3 }}>
             <BrandMark size={36} />
           </View>
-          <AppText variant="h3" numberOfLines={1} style={{ color: '#FFFFFF', flex: 1 }}>
+          <AppText variant="h3" numberOfLines={1} style={{ flex: 1 }}>
             {store?.name || 'Store'}
           </AppText>
         </View>
@@ -106,11 +107,11 @@ export function LoginScreen() {
           <AppText
             variant="editorial"
             accessibilityRole="header"
-            style={{ color: '#FFFFFF', fontSize: 38, lineHeight: 43 }}
+            style={{ fontSize: 32, lineHeight: 40 }}
           >
             {isRegister ? 'Make yourself at home' : 'Good to have you back'}
           </AppText>
-          <AppText style={{ color: 'rgba(255,255,255,0.86)', marginTop: spacing.sm }}>
+          <AppText tone="muted" style={{ marginTop: spacing.sm }}>
             {store?.tagline || 'Sign in to pick up where you left off.'}
           </AppText>
         </View>

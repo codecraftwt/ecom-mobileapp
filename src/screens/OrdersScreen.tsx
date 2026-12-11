@@ -234,7 +234,7 @@ export function OrdersScreen() {
           <View style={{ gap: spacing.lg }}>
             <AppBadge {...STATUS_BADGE[selectedOrder.status]} />
             <View style={{ flexDirection: 'row', gap: spacing.md }}>
-              <MapPin size={19} color={colors.primary} strokeWidth={1.7} />
+              <MapPin size={19} color={colors.text} strokeWidth={1.7} />
               <View style={{ flex: 1 }}>
                 <AppText weight="600">{to.name}</AppText>
                 <AppText variant="bodySm" tone="muted">

@@ -14,7 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   type Banner,
   BannerCarousel,
-  CategoryStrip,
+  CategoryGrid,
   ProductGrid,
   ProductGridSkeleton,
   ProductRail,
@@ -24,7 +24,6 @@ import {
   AppButton,
   AppScreen,
   AppText,
-  BrandMark,
   EmptyState,
   ErrorState,
   GradientView,
@@ -44,7 +43,6 @@ import { toast } from '../../stores/useToastStore';
 import { VIVID } from '../../theme/palette';
 import { useTheme } from '../../theme/ThemeProvider';
 import { StoreBanner } from '../../types/platform';
-import { mix } from '../../utils/color';
 import { errorMessage } from '../../utils/errors';
 import { formatMoney } from '../../utils/format';
 import { galleryImages, summarize } from '../../utils/product';
@@ -76,50 +74,81 @@ async function openBanner(banner: StoreBanner) {
   }
 }
 
+function greeting(hour: number): string {
+  if (hour < 12) return 'Good morning';
+  if (hour < 17) return 'Good afternoon';
+  return 'Good evening';
+}
+
 function HomeHeader() {
-  const { tints, store, spacing } = useTheme();
+  const { colors, tints, store, spacing, radius } = useTheme();
   const insets = useSafeAreaInsets();
   const push = useNavStore((s) => s.push);
-  const firstName = useAuthStore((s) => s.user?.name.trim().split(' ')[0]);
+  const openTab = useNavStore((s) => s.openTab);
+  const user = useAuthStore((s) => s.user);
+  const firstName = user?.name.trim().split(' ')[0];
+  const initials = (user?.name ?? '?')
+    .split(' ')
+    .map((w) => w[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase();
   const unread = useUnreadUpdates();
+  // Ink on yellow in light mode; light text on the dimmed yellow in dark mode.
+  const ink = colors.text;
 
   return (
     <GradientView
-      from={tints.heroFrom}
-      to={tints.heroTo}
+      vertical
+      from={tints.headerTop}
+      to={tints.headerBottom}
       style={{
-        paddingTop: insets.top + spacing.sm,
+        paddingTop: insets.top + spacing.md,
         paddingBottom: spacing.lg,
         paddingHorizontal: spacing.lg,
         gap: spacing.md,
-        borderBottomLeftRadius: 24,
-        borderBottomRightRadius: 24,
       }}
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-        <View style={{ padding: 2, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.28)' }}>
-          <BrandMark size={40} />
-        </View>
         <View style={{ flex: 1 }}>
-          <AppText variant="h2" numberOfLines={1} style={{ color: '#FFFFFF' }}>
-            {firstName ? `Hi, ${firstName}` : 'Welcome'}
-          </AppText>
           <AppText
-            variant="bodySm"
+            weight="700"
             numberOfLines={1}
-            style={{ color: 'rgba(255,255,255,0.86)' }}
+            style={{ color: ink, fontSize: 11, lineHeight: 15, letterSpacing: 0.8 }}
           >
-            {store?.name || 'Store'}
+            {greeting(new Date().getHours()).toUpperCase()}
+            {firstName ? `, ${firstName.toUpperCase()}` : ''}
+          </AppText>
+          <AppText variant="h1" numberOfLines={1} style={{ color: ink }}>
+            {store?.name || 'Shop'}
           </AppText>
         </View>
         <IconButton
           icon={Bell}
           label="Notifications"
           badge={unread}
-          color="#1C1420"
+          size={20}
+          color={ink}
           onPress={() => push({ name: 'notifications' })}
-          style={{ backgroundColor: '#FFFFFF' }}
+          style={{ width: 40, height: 40, backgroundColor: colors.surface }}
         />
+        <PressableScale
+          onPress={() => openTab('account')}
+          scaleTo={0.92}
+          accessibilityLabel="Your account"
+          style={{
+            width: 40,
+            height: 40,
+            borderRadius: radius.full,
+            backgroundColor: '#1A1A1A',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <AppText weight="700" style={{ color: '#FFFFFF', fontSize: 13 }}>
+            {initials}
+          </AppText>
+        </PressableScale>
       </View>
 
       <SearchBarButton />
@@ -130,36 +159,33 @@ function HomeHeader() {
 function Shortcut({
   icon: Icon,
   label,
-  gradient,
   onPress,
 }: {
   icon: LucideIcon;
   label: string;
-  gradient: { from: string; to: string };
   onPress: () => void;
 }) {
-  const { spacing } = useTheme();
+  const { colors, tints, radius, spacing } = useTheme();
   return (
     <PressableScale
       onPress={onPress}
       scaleTo={0.94}
       accessibilityLabel={label}
-      style={{ flex: 1, alignItems: 'center', gap: spacing.sm }}
+      style={{ flex: 1, alignItems: 'center', gap: 6 }}
     >
-      <GradientView
-        from={gradient.to}
-        to={gradient.from}
+      <View
         style={{
-          width: 60,
-          height: 60,
-          borderRadius: 20,
+          width: '100%',
+          aspectRatio: 1.15,
+          borderRadius: radius.lg,
+          backgroundColor: tints.cream,
           alignItems: 'center',
           justifyContent: 'center',
         }}
       >
-        <Icon size={26} color="#FFFFFF" strokeWidth={1.8} />
-      </GradientView>
-      <AppText variant="caption" weight="600" align="center" numberOfLines={1}>
+        <Icon size={24} color={colors.text} strokeWidth={1.9} />
+      </View>
+      <AppText weight="600" align="center" numberOfLines={1} style={{ fontSize: 11.5, lineHeight: 15, marginHorizontal: spacing.xs }}>
         {label}
       </AppText>
     </PressableScale>
@@ -225,7 +251,7 @@ function HomeSkeleton() {
 }
 
 export function HomeScreen() {
-  const { colors, mode, store, tints, spacing } = useTheme();
+  const { colors, store, tints, spacing } = useTheme();
   const push = useNavStore((s) => s.push);
   const openTab = useNavStore((s) => s.openTab);
   const { products, categories, banners: storeBanners, status, load } = useCatalogStore();
@@ -321,49 +347,46 @@ export function HomeScreen() {
       <>
         {banners.length > 0 ? <BannerCarousel banners={banners} /> : null}
 
-        <View style={{ flexDirection: 'row', paddingHorizontal: spacing.md }}>
+        <View style={{ flexDirection: 'row', paddingHorizontal: spacing.lg, gap: spacing.sm + 2 }}>
           <Shortcut
             icon={Sparkles}
             label="New in"
-            gradient={VIVID.violet}
             onPress={() => push({ name: 'listing', title: 'New in' })}
           />
           {deals.length > 0 ? (
             <Shortcut
               icon={BadgePercent}
               label="Offers"
-              gradient={VIVID.orange}
               onPress={() => push({ name: 'listing', title: 'Offers', minDiscount: 1 })}
             />
           ) : (
             <Shortcut
               icon={ShoppingBag}
               label="Shop all"
-              gradient={VIVID.orange}
               onPress={() => openTab('shop')}
             />
           )}
           <Shortcut
             icon={Package}
             label="Orders"
-            gradient={VIVID.teal}
             onPress={() => push({ name: 'orders' })}
           />
           <Shortcut
             icon={Heart}
             label="Wishlist"
-            gradient={{ from: tints.heroFrom, to: tints.heroTo }}
             onPress={() => openTab('wishlist')}
           />
         </View>
 
         {filledCategories.length > 0 ? (
-          <View style={{ gap: spacing.md }}>
-            <View style={{ paddingHorizontal: spacing.lg }}>
-              <SectionHeader title="Shop by category" />
-            </View>
-            <CategoryStrip
-              categories={filledCategories.map((c) => c.category)}
+          <View style={{ gap: spacing.md, paddingHorizontal: spacing.lg }}>
+            <SectionHeader
+              title="Shop by category"
+              actionLabel={filledCategories.length > 8 ? 'See all' : undefined}
+              onAction={() => openTab('shop')}
+            />
+            <CategoryGrid
+              categories={filledCategories.slice(0, 8).map((c) => c.category)}
               products={products}
             />
           </View>
@@ -372,8 +395,8 @@ export function HomeScreen() {
         {showShelves && deals.length >= 2 ? (
           <View
             style={{
-              backgroundColor: mix(colors.background, colors.accent, 0.2),
-              paddingVertical: spacing.xl,
+              backgroundColor: tints.cream,
+              paddingVertical: spacing.lg,
               gap: spacing.md,
             }}
           >
@@ -419,12 +442,9 @@ export function HomeScreen() {
           style={{
             flexGrow: 1,
             paddingHorizontal: spacing.lg,
-            paddingTop: spacing.xl,
-            paddingBottom: spacing.xxl,
+            paddingBottom: spacing.xxl + 64, // room for the floating cart bar
             gap: spacing.lg,
-            borderTopLeftRadius: 28,
-            borderTopRightRadius: 28,
-            backgroundColor: mix(colors.background, colors.primary, mode === 'dark' ? 0.14 : 0.16),
+            paddingTop: spacing.sm,
           }}
         >
           <SectionHeader
@@ -458,8 +478,8 @@ export function HomeScreen() {
       onRefresh={async () => {
         await Promise.all([load(), loadOrders(), loadMessages()]);
       }}
-      style={{ backgroundColor: mix(colors.background, colors.primary, 0.05) }}
-      contentContainerStyle={{ paddingTop: spacing.lg, gap: spacing.xl }}
+      style={{ backgroundColor: colors.surface }}
+      contentContainerStyle={{ paddingTop: spacing.md, gap: spacing.xl }}
     >
       {body}
     </AppScreen>

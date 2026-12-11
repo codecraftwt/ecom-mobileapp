@@ -101,8 +101,8 @@ export function OtpVerificationScreen({
                 maxWidth: 58,
                 borderRadius: radius.md,
                 borderWidth: 1.5,
-                borderColor: error ? colors.error : active ? colors.primary : colors.border,
-                backgroundColor: code[i] ? tints.primarySoft : colors.surface,
+                borderColor: error ? colors.error : active ? colors.text : colors.border,
+                backgroundColor: code[i] ? tints.cream : colors.surface,
                 alignItems: 'center',
                 justifyContent: 'center',
               }}

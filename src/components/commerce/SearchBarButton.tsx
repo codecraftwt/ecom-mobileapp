@@ -4,9 +4,9 @@ import { useNavStore } from '../../navigation/useNavStore';
 import { useTheme } from '../../theme/ThemeProvider';
 import { AppText, PressableScale } from '../ui';
 
-/** Looks like a search field and opens the search screen. Made to sit on the brand gradient. */
+/** Looks like a search field and opens the search screen. */
 export function SearchBarButton() {
-  const { tints, spacing, radius } = useTheme();
+  const { colors, spacing, radius, mode } = useTheme();
   const push = useNavStore((s) => s.push);
   return (
     <PressableScale
@@ -18,14 +18,16 @@ export function SearchBarButton() {
         flexDirection: 'row',
         alignItems: 'center',
         gap: spacing.md,
-        height: 50,
+        height: 48,
+        borderWidth: 1,
+        borderColor: mode === 'dark' ? colors.border : 'rgba(0,0,0,0.08)',
         paddingHorizontal: spacing.lg,
-        borderRadius: radius.lg,
-        backgroundColor: '#FFFFFF',
+        borderRadius: radius.md,
+        backgroundColor: colors.surface,
       }}
     >
-      <Search size={20} color={tints.heroTo} strokeWidth={2} />
-      <AppText style={{ color: '#6B6273' }}>Search for products</AppText>
+      <Search size={19} color={colors.text} strokeWidth={2.2} />
+      <AppText tone="muted">Search for products</AppText>
     </PressableScale>
   );
 }

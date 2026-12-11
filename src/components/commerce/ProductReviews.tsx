@@ -142,7 +142,7 @@ export function ProductReviews({ productId }: { productId: string }) {
                     marginTop: spacing.xs,
                     padding: spacing.md,
                     borderRadius: radius.sm,
-                    backgroundColor: tints.primarySoft,
+                    backgroundColor: tints.cream,
                   }}
                 >
                   <AppText variant="caption" weight="600">

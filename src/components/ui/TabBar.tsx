@@ -22,7 +22,7 @@ function Tab({
   active: boolean;
   onPress: () => void;
 }) {
-  const { colors, tints, radius } = useTheme();
+  const { colors, radius } = useTheme();
   const progress = useRef(new Animated.Value(active ? 1 : 0)).current;
   const { icon: Icon, label, badge = 0 } = item;
 
@@ -30,8 +30,8 @@ function Tab({
     Animated.spring(progress, {
       toValue: active ? 1 : 0,
       useNativeDriver: true,
-      speed: 20,
-      bounciness: 6,
+      speed: 18,
+      bounciness: 8,
     }).start();
   }, [active, progress]);
 
@@ -43,25 +43,26 @@ function Tab({
       accessibilityState={{ selected: active }}
       style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3 }}
     >
-      <View style={{ width: 56, height: 30, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ width: 52, height: 30, alignItems: 'center', justifyContent: 'center' }}>
+        {/* The brand yellow marks where you are; the icon stays ink. */}
         <Animated.View
           style={{
             position: 'absolute',
-            width: 56,
+            width: 52,
             height: 30,
             borderRadius: radius.full,
-            backgroundColor: tints.primarySoft,
+            backgroundColor: colors.accent,
             opacity: progress,
             transform: [
-              { scaleX: progress.interpolate({ inputRange: [0, 1], outputRange: [0.5, 1] }) },
+              { scale: progress.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) },
             ],
           }}
         />
         <View>
           <Icon
             size={21}
-            color={active ? colors.primary : colors.textMuted}
-            strokeWidth={active ? 2.1 : 1.7}
+            color={active ? '#1A1A1A' : colors.textMuted}
+            strokeWidth={active ? 2.2 : 1.8}
           />
           <CountBadge count={badge} />
         </View>
@@ -69,9 +70,9 @@ function Tab({
       <AppText
         maxFontSizeMultiplier={1.1}
         weight={active ? '600' : '400'}
-        tone={active ? 'primary' : 'muted'}
+        tone={active ? 'text' : 'muted'}
         numberOfLines={1}
-        style={{ fontSize: 11, lineHeight: 14 }}
+        style={{ fontSize: 10.5, lineHeight: 14 }}
       >
         {label}
       </AppText>
@@ -95,7 +96,7 @@ export function TabBar<T extends string>({
     <View
       accessibilityRole="tablist"
       style={{
-        height: 64 + insets.bottom,
+        height: 62 + insets.bottom,
         paddingBottom: insets.bottom,
         backgroundColor: colors.surface,
         borderTopWidth: 1,

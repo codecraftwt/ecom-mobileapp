@@ -53,7 +53,7 @@ export function WishlistScreen() {
           subtitle={products.length > 0 ? plural(products.length, 'item') : undefined}
         />
       }
-      contentContainerStyle={{ gap: spacing.md }}
+      contentContainerStyle={{ gap: spacing.md, paddingBottom: 88 }}
     >
       {products.length === 0 ? (
         <EmptyState

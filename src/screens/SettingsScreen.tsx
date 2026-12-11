@@ -7,7 +7,7 @@ import { toast } from '../stores/useToastStore';
 import { useTheme } from '../theme/ThemeProvider';
 
 export function SettingsScreen() {
-  const { tints, mode, toggleMode, refreshConfig, spacing, radius } = useTheme();
+  const { colors, mode, toggleMode, refreshConfig, spacing, radius } = useTheme();
   const user = useAuthStore((s) => s.user);
   const logout = useAuthStore((s) => s.logout);
   const [confirmLogout, setConfirmLogout] = useState(false);
@@ -20,12 +20,12 @@ export function SettingsScreen() {
             width: 56,
             height: 56,
             borderRadius: radius.full,
-            backgroundColor: tints.primarySoft,
+            backgroundColor: colors.accent,
             alignItems: 'center',
             justifyContent: 'center',
           }}
         >
-          <AppText variant="h1" tone="primary" maxFontSizeMultiplier={1}>
+          <AppText variant="h1" maxFontSizeMultiplier={1} style={{ color: '#1A1A1A' }}>
             {user?.name.trim()[0]?.toUpperCase()}
           </AppText>
         </View>

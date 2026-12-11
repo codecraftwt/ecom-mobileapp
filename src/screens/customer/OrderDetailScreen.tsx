@@ -1,9 +1,28 @@
-import { ChevronRight, Mail, MapPin, Truck } from 'lucide-react-native';
+import {
+  ChevronRight,
+  Mail,
+  MapPin,
+  Package,
+  Truck,
+} from 'lucide-react-native';
 import React from 'react';
 import { Linking, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { OrderTracker, PriceSummary, ProductImage } from '../../components/commerce';
-import { AppBadge, AppButton, AppCard, AppScreen, AppText, ScreenHeader } from '../../components/ui';
+import {
+  OrderTracker,
+  PriceSummary,
+  ProductImage,
+} from '../../components/commerce';
+import {
+  AppBadge,
+  AppButton,
+  AppCard,
+  AppScreen,
+  AppText,
+  IconTile,
+  ScreenHeader,
+  SectionTitle,
+} from '../../components/ui';
 import { useNavStore } from '../../navigation/useNavStore';
 import { fetchProduct } from '../../stores/useCatalogStore';
 import { useOrdersStore } from '../../stores/useOrdersStore';
@@ -25,11 +44,12 @@ const PAYMENT_STATUS = {
 export function OrderDetailScreen({ order: initial }: { order: Order }) {
   const { colors, tints, store, spacing, radius } = useTheme();
   const insets = useSafeAreaInsets();
-  const push = useNavStore((s) => s.push);
-  const pop = useNavStore((s) => s.pop);
-  const load = useOrdersStore((s) => s.load);
+  const push = useNavStore(s => s.push);
+  const pop = useNavStore(s => s.pop);
+  const load = useOrdersStore(s => s.load);
   // Follows the store so pulling to refresh moves the tracker along.
-  const order = useOrdersStore((s) => s.orders.find((o) => o._id === initial._id)) ?? initial;
+  const order =
+    useOrdersStore(s => s.orders.find(o => o._id === initial._id)) ?? initial;
 
   const status = ORDER_STATUS[order.status];
   const { pricing, shippingAddress: to, fulfillment, payment } = order;
@@ -49,17 +69,34 @@ export function OrderDetailScreen({ order: initial }: { order: Order }) {
       onRefresh={load}
       header={
         <ScreenHeader
+          tinted
           title={order.orderNumber}
-          subtitle={order.createdAt ? `Placed ${formatDateTime(order.createdAt)}` : undefined}
+          subtitle={
+            order.createdAt
+              ? `Placed ${formatDateTime(order.createdAt)}`
+              : undefined
+          }
           onBack={pop}
         />
       }
-      contentContainerStyle={{ gap: spacing.md, paddingBottom: insets.bottom + spacing.lg }}
+      contentContainerStyle={{
+        gap: spacing.md,
+        paddingBottom: insets.bottom + spacing.lg,
+      }}
     >
       <AppCard style={{ gap: spacing.lg }}>
-        <View style={{ gap: spacing.sm }}>
-          <AppBadge label={status.label} tone={status.tone} />
-          <AppText variant="h2">{status.message}</AppText>
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: spacing.md,
+          }}
+        >
+          <IconTile icon={Package} size={44} />
+          <View style={{ flex: 1, gap: 4 }}>
+            <AppBadge label={status.label} tone={status.tone} />
+            <AppText variant="h3">{status.message}</AppText>
+          </View>
         </View>
         <OrderTracker order={order} />
         {fulfillment?.trackingNumber ? (
@@ -70,10 +107,10 @@ export function OrderDetailScreen({ order: initial }: { order: Order }) {
               gap: spacing.md,
               padding: spacing.md,
               borderRadius: radius.md,
-              backgroundColor: tints.sunken,
+              backgroundColor: tints.cream,
             }}
           >
-            <Truck size={20} color={colors.primary} strokeWidth={1.7} />
+            <IconTile icon={Truck} />
             <View style={{ flex: 1 }}>
               <AppText variant="caption" tone="muted">
                 {fulfillment.carrier || 'Tracking number'}
@@ -87,8 +124,8 @@ export function OrderDetailScreen({ order: initial }: { order: Order }) {
       </AppCard>
 
       <AppCard style={{ gap: spacing.md }}>
-        <AppText variant="h3">Items</AppText>
-        {order.items.map((item) => (
+        <SectionTitle>Items</SectionTitle>
+        {order.items.map(item => (
           <Pressable
             key={item.sku}
             onPress={() => void openItem(item)}
@@ -99,6 +136,9 @@ export function OrderDetailScreen({ order: initial }: { order: Order }) {
               flexDirection: 'row',
               alignItems: 'center',
               gap: spacing.md,
+              padding: spacing.sm,
+              borderRadius: radius.md,
+              backgroundColor: tints.sunken,
               opacity: pressed ? 0.6 : 1,
             })}
           >
@@ -106,10 +146,17 @@ export function OrderDetailScreen({ order: initial }: { order: Order }) {
               uri={item.imageUrl}
               title={item.title}
               iconSize={26}
-              style={{ width: 62, height: 72, borderRadius: radius.sm }}
+              style={{
+                width: 60,
+                height: 60,
+                borderRadius: radius.sm,
+                backgroundColor: colors.surface,
+              }}
             />
             <View style={{ flex: 1, gap: 2 }}>
-              <AppText numberOfLines={2}>{item.title}</AppText>
+              <AppText weight="600" numberOfLines={2}>
+                {item.title}
+              </AppText>
               <AppText variant="caption" tone="muted">
                 {[
                   item.variantTitle !== 'Default' ? item.variantTitle : null,
@@ -122,19 +169,24 @@ export function OrderDetailScreen({ order: initial }: { order: Order }) {
                 {formatMoney(item.subtotal, store)}
               </AppText>
             </View>
-            {item.product ? <ChevronRight size={18} color={colors.textMuted} /> : null}
+            {item.product ? (
+              <ChevronRight size={18} color={colors.textMuted} />
+            ) : null}
           </Pressable>
         ))}
       </AppCard>
 
       <AppCard style={{ gap: spacing.md }}>
-        <AppText variant="h3">Delivery address</AppText>
+        <SectionTitle>Delivery address</SectionTitle>
         <View style={{ flexDirection: 'row', gap: spacing.md }}>
-          <MapPin size={20} color={colors.primary} strokeWidth={1.7} />
+          <IconTile icon={MapPin} />
           <View style={{ flex: 1 }}>
             <AppText weight="600">{to.name}</AppText>
             <AppText variant="bodySm" tone="muted">
-              {[to.line1, to.line2, to.city, to.state].filter(Boolean).join(', ')} {to.postalCode}
+              {[to.line1, to.line2, to.city, to.state]
+                .filter(Boolean)
+                .join(', ')}{' '}
+              {to.postalCode}
             </AppText>
             {to.phone ? (
               <AppText variant="bodySm" tone="muted">
@@ -147,7 +199,7 @@ export function OrderDetailScreen({ order: initial }: { order: Order }) {
 
       <AppCard style={{ gap: spacing.md }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-          <AppText variant="h3">Payment</AppText>
+          <SectionTitle>Payment</SectionTitle>
           {payment ? (
             <AppBadge
               label={PAYMENT_STATUS[payment.status]}
@@ -157,7 +209,9 @@ export function OrderDetailScreen({ order: initial }: { order: Order }) {
         </View>
         <PriceSummary
           lines={[
-            ...(payment ? [{ label: 'Method', text: PAYMENT_LABEL[payment.method] }] : []),
+            ...(payment
+              ? [{ label: 'Method', text: PAYMENT_LABEL[payment.method] }]
+              : []),
             ...(pricing.subtotal !== undefined
               ? [{ label: 'Subtotal', amount: pricing.subtotal }]
               : []),
@@ -170,7 +224,9 @@ export function OrderDetailScreen({ order: initial }: { order: Order }) {
                   },
                 ]
               : []),
-            ...(pricing.taxTotal ? [{ label: 'Tax', amount: pricing.taxTotal }] : []),
+            ...(pricing.taxTotal
+              ? [{ label: 'Tax', amount: pricing.taxTotal }]
+              : []),
             pricing.shippingTotal
               ? { label: 'Delivery', amount: pricing.shippingTotal }
               : { label: 'Delivery', text: 'Free', tone: 'success' as const },
@@ -187,10 +243,12 @@ export function OrderDetailScreen({ order: initial }: { order: Order }) {
           variant="outline"
           fullWidth
           onPress={() => {
-            const subject = encodeURIComponent(`Help with order ${order.orderNumber}`);
-            Linking.openURL(`mailto:${store.supportEmail}?subject=${subject}`).catch(() =>
-              toast.info(`Email us at ${store.supportEmail}`),
+            const subject = encodeURIComponent(
+              `Help with order ${order.orderNumber}`,
             );
+            Linking.openURL(
+              `mailto:${store.supportEmail}?subject=${subject}`,
+            ).catch(() => toast.info(`Email us at ${store.supportEmail}`));
           }}
         />
       ) : null}

@@ -5,7 +5,8 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { Product } from '../../types/platform';
 import { galleryImages, summarize } from '../../utils/product';
 import { AppText, PressableScale, Skeleton } from '../ui';
-import { PriceRow } from './PriceRow';
+import { formatMoney } from '../../utils/format';
+import { AddButton } from './AddButton';
 import { ProductImage } from './ProductImage';
 import { WishlistButton } from './WishlistButton';
 
@@ -16,77 +17,115 @@ export const ProductCard = memo(function ProductCardView({
   product: Product;
   width: number;
 }) {
-  const { colors, mode, radius, spacing } = useTheme();
+  const { colors, mode, radius, spacing, store } = useTheme();
   const push = useNavStore((s) => s.push);
   const info = summarize(product);
   const photo = galleryImages(product)[0];
   const soldOut = info.stock === 0;
-  const category = product.categories?.[0]?.name;
+  const inset = 6;
+  const photoWidth = width - inset * 2;
+  const photoHeight = Math.round(photoWidth * 0.95);
 
   return (
     <View style={{ width }}>
       <PressableScale
         onPress={() => push({ name: 'product', product })}
+        scaleTo={0.98}
         accessibilityLabel={`${product.title}${soldOut ? ', sold out' : ''}`}
         style={{
-          // Cards in a row share the tallest one's height when a price wraps.
+          // Cards in a row share the tallest one's height.
           flexGrow: 1,
           backgroundColor: colors.surface,
           borderRadius: radius.lg,
-          overflow: 'hidden',
+          borderWidth: 1,
+          borderColor: mode === 'dark' ? colors.border : 'rgba(0,0,0,0.06)',
+          padding: inset,
         }}
       >
         <ProductImage
           uri={photo}
           title={product.title}
-          style={[
-            { width, height: Math.round(width * 1.18), opacity: soldOut ? 0.55 : 1 },
-            // Photos sit on the card itself, except in dark mode where black products would vanish.
-            photo && mode === 'light' ? { backgroundColor: colors.surface } : null,
-          ]}
+          style={{
+            width: photoWidth,
+            height: photoHeight,
+            borderRadius: radius.md,
+            opacity: soldOut ? 0.5 : 1,
+          }}
         />
-        {soldOut || info.stock <= 5 ? (
+        {info.discount > 0 ? (
           <View
             style={{
               position: 'absolute',
-              left: spacing.sm,
-              top: Math.round(width * 1.18) - 30,
-              backgroundColor: colors.surface,
-              borderRadius: radius.sm,
-              paddingHorizontal: spacing.sm,
+              left: inset,
+              top: inset,
+              backgroundColor: colors.primary,
+              borderTopLeftRadius: radius.md,
+              borderBottomRightRadius: radius.md,
+              paddingHorizontal: 7,
               paddingVertical: 3,
             }}
           >
-            <AppText variant="caption" weight="600" tone={soldOut ? 'muted' : 'warning'}>
-              {soldOut ? 'Sold out' : `Only ${info.stock} left`}
+            <AppText
+              weight="700"
+              style={{ color: colors.primaryForeground, fontSize: 10, lineHeight: 12 }}
+            >
+              {info.discount}%{'\n'}OFF
             </AppText>
           </View>
         ) : null}
 
-        <View style={{ padding: spacing.md, gap: 3 }}>
-          {category ? (
-            <AppText variant="caption" tone="muted" numberOfLines={1}>
-              {category}
+        <View style={{ paddingHorizontal: 4, paddingTop: spacing.sm, gap: 2, flexGrow: 1 }}>
+          {soldOut || info.stock <= 5 ? (
+            <AppText
+              weight="600"
+              tone={soldOut ? 'muted' : 'warning'}
+              style={{ fontSize: 10.5, lineHeight: 14 }}
+            >
+              {soldOut ? 'Sold out' : `Only ${info.stock} left`}
             </AppText>
           ) : null}
-          <AppText variant="bodySm" numberOfLines={1}>
+          <AppText variant="bodySm" weight="600" numberOfLines={2} style={{ minHeight: 38 }}>
             {product.title}
           </AppText>
-          <PriceRow
-            price={info.price}
-            compareAtPrice={info.compareAtPrice}
-            discount={info.discount}
-            prefix={info.hasPriceRange ? 'From ' : undefined}
-          />
+        </View>
+
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: spacing.xs,
+            paddingHorizontal: 4,
+            paddingTop: spacing.sm,
+            paddingBottom: 2,
+          }}
+        >
+          <View style={{ flexShrink: 1 }}>
+            <AppText weight="700" numberOfLines={1} style={{ fontSize: 13.5, lineHeight: 18 }}>
+              {info.hasPriceRange ? 'From ' : ''}
+              {formatMoney(info.price, store)}
+            </AppText>
+            {info.compareAtPrice ? (
+              <AppText
+                tone="muted"
+                numberOfLines={1}
+                style={{ fontSize: 11, lineHeight: 14, textDecorationLine: 'line-through' }}
+              >
+                {formatMoney(info.compareAtPrice, store)}
+              </AppText>
+            ) : null}
+          </View>
+          <AddButton product={product} />
         </View>
       </PressableScale>
       <WishlistButton
         product={product}
+        size={30}
         style={{
           position: 'absolute',
-          top: spacing.sm,
-          right: spacing.sm,
-          backgroundColor: colors.background,
+          top: inset + 6,
+          right: inset + 6,
+          backgroundColor: colors.surface,
         }}
       />
     </View>
@@ -139,10 +178,13 @@ export function ProductGridSkeleton({ count = 6 }: { count?: number }) {
             width: cardWidth,
             backgroundColor: colors.surface,
             borderRadius: radius.lg,
-            overflow: 'hidden',
+            padding: 6,
           }}
         >
-          <Skeleton height={Math.round(cardWidth * 1.18)} style={{ borderRadius: 0 }} />
+          <Skeleton
+            height={Math.round((cardWidth - 12) * 0.95)}
+            style={{ borderRadius: radius.md }}
+          />
           <View style={{ padding: spacing.md, gap: spacing.sm }}>
             <Skeleton width="85%" />
             <Skeleton width="50%" height={16} />
@@ -157,12 +199,12 @@ export function ProductGridSkeleton({ count = 6 }: { count?: number }) {
 export function ProductRail({ products }: { products: Product[] }) {
   const { spacing } = useTheme();
   const { width } = useWindowDimensions();
-  const cardWidth = Math.min(176, Math.round(width * 0.4));
+  const cardWidth = Math.min(160, Math.round(width * 0.38));
   return (
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
-      contentContainerStyle={{ paddingHorizontal: spacing.lg, gap: spacing.md }}
+      contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingVertical: spacing.xs, gap: spacing.md }}
     >
       {products.map((product) => (
         <ProductCard key={product._id} product={product} width={cardWidth} />

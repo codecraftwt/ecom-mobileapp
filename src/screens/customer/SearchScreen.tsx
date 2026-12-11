@@ -9,6 +9,7 @@ import {
   Chip,
   EmptyState,
   ErrorState,
+  HeaderFade,
   IconButton,
   SectionHeader,
   SkeletonList,
@@ -56,19 +57,21 @@ function TextRow({
 }
 
 export function SearchScreen({ initialQuery = '' }: { initialQuery?: string }) {
-  const { colors, tints, radius, spacing, typography } = useTheme();
+  const { colors, radius, spacing, typography, mode } = useTheme();
   const insets = useSafeAreaInsets();
-  const push = useNavStore((s) => s.push);
-  const pop = useNavStore((s) => s.pop);
-  const categories = useCatalogStore((s) => s.categories);
-  const products = useCatalogStore((s) => s.products);
-  const recentSearches = useShopper((s) => s.recentSearches);
-  const recentlyViewed = useShopper((s) => s.recentlyViewed);
+  const push = useNavStore(s => s.push);
+  const pop = useNavStore(s => s.pop);
+  const categories = useCatalogStore(s => s.categories);
+  const products = useCatalogStore(s => s.products);
+  const recentSearches = useShopper(s => s.recentSearches);
+  const recentlyViewed = useShopper(s => s.recentlyViewed);
   const { addSearch, removeSearch, clearSearches } = useShopperStore.getState();
 
   const [query, setQuery] = useState(initialQuery);
   const [results, setResults] = useState<Product[]>([]);
-  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>(
+    'loading',
+  );
   const [attempt, setAttempt] = useState(0);
   const input = useRef<React.ComponentRef<typeof TextInput>>(null);
   const term = query.trim();
@@ -82,7 +85,7 @@ export function SearchScreen({ initialQuery = '' }: { initialQuery?: string }) {
     let stale = false;
     const timer = setTimeout(() => {
       fetchProducts({ q: term })
-        .then((items) => {
+        .then(items => {
           if (stale) return;
           setResults(items);
           setStatus('ready');
@@ -105,13 +108,19 @@ export function SearchScreen({ initialQuery = '' }: { initialQuery?: string }) {
 
   const matchingCategories = useMemo(
     () =>
-      term ? categories.filter((c) => c.name.toLowerCase().includes(term.toLowerCase())) : [],
+      term
+        ? categories.filter(c =>
+            c.name.toLowerCase().includes(term.toLowerCase()),
+          )
+        : [],
     [categories, term],
   );
 
   const popularTags = useMemo(() => {
     const counts = new Map<string, number>();
-    products.forEach((p) => p.tags?.forEach((t) => counts.set(t, (counts.get(t) ?? 0) + 1)));
+    products.forEach(p =>
+      p.tags?.forEach(t => counts.set(t, (counts.get(t) ?? 0) + 1)),
+    );
     return [...counts.entries()]
       .sort((a, b) => b[1] - a[1])
       .slice(0, 8)
@@ -139,7 +148,18 @@ export function SearchScreen({ initialQuery = '' }: { initialQuery?: string }) {
         borderBottomColor: colors.border,
       }}
     >
-      <IconButton icon={ArrowLeft} label="Go back" onPress={pop} />
+      <HeaderFade />
+      <IconButton
+        icon={ArrowLeft}
+        label="Go back"
+        onPress={pop}
+        style={{
+          backgroundColor: colors.surface,
+          width: 40,
+          height: 40,
+          marginHorizontal: 4,
+        }}
+      />
       <View
         style={{
           flex: 1,
@@ -147,7 +167,9 @@ export function SearchScreen({ initialQuery = '' }: { initialQuery?: string }) {
           flexDirection: 'row',
           alignItems: 'center',
           borderRadius: radius.md,
-          backgroundColor: tints.sunken,
+          backgroundColor: colors.surface,
+          borderWidth: 1,
+          borderColor: mode === 'dark' ? colors.border : 'rgba(0,0,0,0.08)',
           paddingLeft: spacing.md,
         }}
       >
@@ -169,7 +191,12 @@ export function SearchScreen({ initialQuery = '' }: { initialQuery?: string }) {
           ]}
         />
         {query ? (
-          <IconButton icon={X} size={18} label="Clear search" onPress={() => setQuery('')} />
+          <IconButton
+            icon={X}
+            size={18}
+            label="Clear search"
+            onPress={() => setQuery('')}
+          />
         ) : null}
       </View>
     </View>
@@ -177,7 +204,10 @@ export function SearchScreen({ initialQuery = '' }: { initialQuery?: string }) {
 
   function renderDiscovery() {
     if (
-      recentSearches.length + popularTags.length + categories.length + recentlyViewed.length ===
+      recentSearches.length +
+        popularTags.length +
+        categories.length +
+        recentlyViewed.length ===
       0
     ) {
       return (
@@ -192,9 +222,16 @@ export function SearchScreen({ initialQuery = '' }: { initialQuery?: string }) {
       <View style={{ gap: spacing.xl }}>
         {recentSearches.length > 0 ? (
           <View style={{ gap: spacing.xs }}>
-            <SectionHeader title="Recent searches" actionLabel="Clear" onAction={clearSearches} />
-            {recentSearches.map((t) => (
-              <View key={t} style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <SectionHeader
+              title="Recent searches"
+              actionLabel="Clear"
+              onAction={clearSearches}
+            />
+            {recentSearches.map(t => (
+              <View
+                key={t}
+                style={{ flexDirection: 'row', alignItems: 'center' }}
+              >
                 <TextRow
                   icon={<Clock size={17} color={colors.textMuted} />}
                   label={t}
@@ -215,12 +252,20 @@ export function SearchScreen({ initialQuery = '' }: { initialQuery?: string }) {
         {categories.length > 0 ? (
           <View style={{ gap: spacing.md }}>
             <SectionHeader title="Categories" />
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
-              {categories.map((c) => (
+            <View
+              style={{
+                flexDirection: 'row',
+                flexWrap: 'wrap',
+                gap: spacing.sm,
+              }}
+            >
+              {categories.map(c => (
                 <Chip
                   key={c._id}
                   label={c.name}
-                  onPress={() => push({ name: 'listing', title: c.name, categoryId: c._id })}
+                  onPress={() =>
+                    push({ name: 'listing', title: c.name, categoryId: c._id })
+                  }
                 />
               ))}
             </View>
@@ -230,8 +275,14 @@ export function SearchScreen({ initialQuery = '' }: { initialQuery?: string }) {
         {popularTags.length > 0 ? (
           <View style={{ gap: spacing.md }}>
             <SectionHeader title="Try searching for" />
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
-              {popularTags.map((tag) => (
+            <View
+              style={{
+                flexDirection: 'row',
+                flexWrap: 'wrap',
+                gap: spacing.sm,
+              }}
+            >
+              {popularTags.map(tag => (
                 <Chip key={tag} label={tag} onPress={() => submit(tag)} />
               ))}
             </View>
@@ -251,7 +302,8 @@ export function SearchScreen({ initialQuery = '' }: { initialQuery?: string }) {
   }
 
   function renderResults() {
-    if (status === 'error') return <ErrorState onRetry={() => setAttempt((n) => n + 1)} />;
+    if (status === 'error')
+      return <ErrorState onRetry={() => setAttempt(n => n + 1)} />;
     if (status === 'loading' && results.length === 0) return <SkeletonList />;
     if (results.length === 0 && matchingCategories.length === 0) {
       return (
@@ -264,15 +316,17 @@ export function SearchScreen({ initialQuery = '' }: { initialQuery?: string }) {
     }
     return (
       <View>
-        {matchingCategories.map((c) => (
+        {matchingCategories.map(c => (
           <TextRow
             key={c._id}
             icon={<LayoutGrid size={17} color={colors.textMuted} />}
             label={`Everything in ${c.name}`}
-            onPress={() => push({ name: 'listing', title: c.name, categoryId: c._id })}
+            onPress={() =>
+              push({ name: 'listing', title: c.name, categoryId: c._id })
+            }
           />
         ))}
-        {results.slice(0, MAX_SUGGESTIONS).map((product) => {
+        {results.slice(0, MAX_SUGGESTIONS).map(product => {
           const info = summarize(product);
           return (
             <Pressable

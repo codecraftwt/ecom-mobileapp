@@ -3,6 +3,7 @@ import React from 'react';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../theme/ThemeProvider';
+import { HeaderFade } from './ScreenHeader';
 import { AppText } from './AppText';
 import { BrandMark } from './BrandMark';
 import { IconButton } from './IconButton';
@@ -32,6 +33,7 @@ export function AppHeader({
         gap: spacing.md,
       }}
     >
+      <HeaderFade />
       <BrandMark size={38} />
       <View style={{ flex: 1 }}>
         <AppText variant="h3" numberOfLines={1}>

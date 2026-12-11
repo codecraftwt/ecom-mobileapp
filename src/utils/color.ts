@@ -48,7 +48,7 @@ export function contrastRatio(a: string, b: string): number {
 }
 
 export function readableOn(background: string): string {
-  return contrastRatio(background, '#FFFFFF') >= contrastRatio(background, '#1C1420')
+  return contrastRatio(background, '#FFFFFF') >= contrastRatio(background, '#1A1A1A')
     ? '#FFFFFF'
-    : '#1C1420';
+    : '#1A1A1A';
 }

@@ -69,8 +69,9 @@ export function AccountScreen() {
       contentContainerStyle={{ paddingBottom: spacing.xl }}
     >
       <GradientView
-        from={tints.heroFrom}
-        to={tints.heroTo}
+        vertical
+        from={tints.headerTop}
+        to={tints.headerBottom}
         style={{
           paddingTop: insets.top + spacing.xl,
           paddingHorizontal: spacing.lg,
@@ -83,7 +84,7 @@ export function AccountScreen() {
               width: 64,
               height: 64,
               borderRadius: radius.full,
-              backgroundColor: 'rgba(255,255,255,0.18)',
+              backgroundColor: '#1A1A1A',
               alignItems: 'center',
               justifyContent: 'center',
             }}
@@ -93,13 +94,13 @@ export function AccountScreen() {
             </AppText>
           </View>
           <View style={{ flex: 1 }}>
-            <AppText variant="h1" numberOfLines={1} style={{ color: '#FFFFFF' }}>
+            <AppText variant="h1" numberOfLines={1}>
               {user?.name}
             </AppText>
             <AppText
               variant="bodySm"
               numberOfLines={1}
-              style={{ color: 'rgba(255,255,255,0.84)' }}
+              tone="muted"
             >
               {user?.email}
             </AppText>

@@ -10,6 +10,7 @@ import {
   Chip,
   EmptyState,
   ErrorState,
+  IconTile,
   PressableScale,
   ScreenHeader,
   SkeletonList,
@@ -32,8 +33,8 @@ const FILTERS: Array<{ value: Filter; label: string }> = [
 ];
 
 function OrderCard({ order }: { order: Order }) {
-  const { colors, tints, store, spacing, radius } = useTheme();
-  const push = useNavStore((s) => s.push);
+  const { colors, tints, store, spacing, radius, mode } = useTheme();
+  const push = useNavStore(s => s.push);
   const status = ORDER_STATUS[order.status];
   const units = order.items.reduce((sum, i) => sum + i.quantity, 0);
   const hidden = order.items.length - MAX_THUMBS;
@@ -45,11 +46,16 @@ function OrderCard({ order }: { order: Order }) {
       style={{
         backgroundColor: colors.surface,
         borderRadius: radius.lg,
+        borderWidth: 1,
+        borderColor: mode === 'dark' ? colors.border : 'rgba(0,0,0,0.06)',
         padding: spacing.lg,
         gap: spacing.md,
       }}
     >
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: spacing.md }}>
+      <View
+        style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}
+      >
+        <IconTile icon={Package} size={38} />
         <View style={{ flex: 1 }}>
           <AppText variant="h3">{order.orderNumber}</AppText>
           <AppText variant="caption" tone="muted">
@@ -60,21 +66,21 @@ function OrderCard({ order }: { order: Order }) {
       </View>
 
       <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-        {order.items.slice(0, MAX_THUMBS).map((item) => (
+        {order.items.slice(0, MAX_THUMBS).map(item => (
           <ProductImage
             key={item.sku}
             uri={item.imageUrl}
             title={item.title}
             iconSize={24}
-            style={{ width: 58, height: 66, borderRadius: radius.sm }}
+            style={{ width: 56, height: 56, borderRadius: radius.md }}
           />
         ))}
         {hidden > 0 ? (
           <View
             style={{
-              width: 58,
-              height: 66,
-              borderRadius: radius.sm,
+              width: 56,
+              height: 56,
+              borderRadius: radius.md,
               backgroundColor: tints.sunken,
               alignItems: 'center',
               justifyContent: 'center',
@@ -86,17 +92,38 @@ function OrderCard({ order }: { order: Order }) {
           </View>
         ) : null}
         {order.items.length === 1 ? (
-          <AppText variant="bodySm" numberOfLines={2} style={{ flex: 1, alignSelf: 'center' }}>
+          <AppText
+            variant="bodySm"
+            numberOfLines={2}
+            style={{ flex: 1, alignSelf: 'center' }}
+          >
             {order.items[0].title}
           </AppText>
         ) : null}
       </View>
 
-      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-        <AppText variant="bodySm" tone="muted" style={{ flex: 1 }}>
-          {plural(units, 'item')} · {formatMoney(order.pricing.grandTotal, store)}
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: spacing.xs,
+          paddingTop: spacing.md,
+          borderTopWidth: 1,
+          borderTopColor: colors.border,
+        }}
+      >
+        <View style={{ flex: 1 }}>
+          <AppText variant="caption" tone="muted">
+            {plural(units, 'item')}
+          </AppText>
+          <AppText weight="700">
+            {formatMoney(order.pricing.grandTotal, store)}
+          </AppText>
+        </View>
+        <AppText variant="bodySm" weight="700" tone="primary">
+          View details
         </AppText>
-        <ChevronRight size={18} color={colors.textMuted} />
+        <ChevronRight size={16} color={colors.primary} strokeWidth={2.4} />
       </View>
     </PressableScale>
   );
@@ -105,8 +132,8 @@ function OrderCard({ order }: { order: Order }) {
 export function MyOrdersScreen() {
   const { spacing } = useTheme();
   const insets = useSafeAreaInsets();
-  const pop = useNavStore((s) => s.pop);
-  const openTab = useNavStore((s) => s.openTab);
+  const pop = useNavStore(s => s.pop);
+  const openTab = useNavStore(s => s.openTab);
   const { orders, status, load } = useOrdersStore();
   const [filter, setFilter] = useState<Filter>('all');
   const refreshControl = useRefresh(load);
@@ -116,7 +143,7 @@ export function MyOrdersScreen() {
   }, [load]);
 
   const visible = orders.filter(
-    (o) => filter === 'all' || isClosed(o.status) === (filter === 'closed'),
+    o => filter === 'all' || isClosed(o.status) === (filter === 'closed'),
   );
 
   let body: React.ReactNode;
@@ -142,7 +169,7 @@ export function MyOrdersScreen() {
     body = (
       <FlatList
         data={visible}
-        keyExtractor={(item) => item._id}
+        keyExtractor={item => item._id}
         renderItem={({ item }) => <OrderCard order={item} />}
         refreshControl={refreshControl}
         showsVerticalScrollIndicator={false}
@@ -153,7 +180,7 @@ export function MyOrdersScreen() {
         }}
         ListHeaderComponent={
           <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-            {FILTERS.map((f) => (
+            {FILTERS.map(f => (
               <Chip
                 key={f.value}
                 label={f.label}
@@ -168,7 +195,9 @@ export function MyOrdersScreen() {
             icon={Package}
             title="Nothing here"
             message={
-              filter === 'open' ? 'You have no orders in progress.' : 'You have no past orders yet.'
+              filter === 'open'
+                ? 'You have no orders in progress.'
+                : 'You have no past orders yet.'
             }
           />
         }
@@ -177,7 +206,10 @@ export function MyOrdersScreen() {
   }
 
   return (
-    <AppScreen padded={false} header={<ScreenHeader title="Your orders" onBack={pop} />}>
+    <AppScreen
+      padded={false}
+      header={<ScreenHeader tinted title="Your orders" onBack={pop} />}
+    >
       {body}
     </AppScreen>
   );

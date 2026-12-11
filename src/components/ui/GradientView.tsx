@@ -6,10 +6,13 @@ export function GradientView({
   from,
   to,
   style,
+  vertical = false,
   children,
 }: {
   from: string;
   to: string;
+  /** Top-to-bottom fade instead of the default diagonal sweep. */
+  vertical?: boolean;
   style?: StyleProp<ViewStyle>;
   children?: React.ReactNode;
 }) {
@@ -21,7 +24,7 @@ export function GradientView({
       <View style={StyleSheet.absoluteFill}>
         <Svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none">
           <Defs>
-            <LinearGradient id={id} x1="0" y1="0" x2="1" y2="1">
+            <LinearGradient id={id} x1="0" y1="0" x2={vertical ? '0' : '1'} y2="1">
               <Stop offset="0" stopColor={from} />
               <Stop offset="1" stopColor={to} />
             </LinearGradient>

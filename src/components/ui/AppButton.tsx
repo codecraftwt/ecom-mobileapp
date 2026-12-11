@@ -36,10 +36,12 @@ export function AppButton({
   const { colors, tints, radius, spacing } = useTheme();
 
   const look: Record<ButtonVariant, { bg: string; fg: string; border?: string }> = {
+    // Green is kept for actions, so it always means "do this".
     primary: { bg: colors.primary, fg: colors.primaryForeground },
     secondary: { bg: colors.secondary, fg: tints.onSecondary },
     outline: { bg: colors.surface, fg: colors.text, border: colors.border },
-    soft: { bg: tints.primarySoft, fg: colors.primary },
+    // Secondary actions sit in the brand's pale yellow, so green stays the one main action.
+    soft: { bg: tints.cream, fg: colors.text, border: colors.accent },
     ghost: { bg: 'transparent', fg: colors.primary },
     danger: { bg: tints.errorSoft, fg: colors.error },
   };
@@ -56,7 +58,7 @@ export function AppButton({
       style={[
         {
           height: HEIGHT[size],
-          paddingHorizontal: size === 'sm' ? spacing.md + 2 : spacing.lg,
+          paddingHorizontal: size === 'sm' ? spacing.md + 2 : spacing.xl,
           borderRadius: radius.md,
           borderWidth: border ? 1 : 0,
           borderColor: border,

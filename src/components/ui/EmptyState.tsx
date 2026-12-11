@@ -2,10 +2,8 @@ import { CloudOff, Inbox, type LucideIcon } from 'lucide-react-native';
 import React from 'react';
 import { View } from 'react-native';
 import { useTheme } from '../../theme/ThemeProvider';
-import { withAlpha } from '../../utils/color';
 import { AppButton } from './AppButton';
 import { AppText } from './AppText';
-import { GradientView } from './GradientView';
 
 export function EmptyState({
   icon: Icon = Inbox,
@@ -33,28 +31,27 @@ export function EmptyState({
     >
       <View
         style={{
-          width: 136,
-          height: 136,
+          width: 132,
+          height: 132,
           borderRadius: radius.full,
-          backgroundColor: withAlpha(colors.primary, 0.16),
+          backgroundColor: tints.cream,
           alignItems: 'center',
           justifyContent: 'center',
           marginBottom: spacing.xl,
         }}
       >
-        <GradientView
-          from={tints.heroTo}
-          to={tints.heroFrom}
+        <View
           style={{
-            width: 100,
-            height: 100,
+            width: 92,
+            height: 92,
             borderRadius: radius.full,
+            backgroundColor: colors.accent,
             alignItems: 'center',
             justifyContent: 'center',
           }}
         >
-          <Icon size={44} color="#FFFFFF" strokeWidth={1.6} />
-        </GradientView>
+          <Icon size={40} color="#1A1A1A" strokeWidth={1.7} />
+        </View>
       </View>
       <AppText variant="h2" align="center" accessibilityRole="header">
         {title}

@@ -15,6 +15,7 @@ import {
   AppText,
   ErrorState,
   GradientView,
+  SectionTitle,
   Skeleton,
 } from '../components/ui';
 import { ApiClientError, apiFetch } from '../services/api';
@@ -149,22 +150,23 @@ export function DashboardScreen() {
       {kpis ? (
         <>
           <GradientView
-            from={tints.heroFrom}
-            to={tints.heroTo}
+            vertical
+            from={tints.headerTop}
+            to={tints.cream}
             style={{ borderRadius: radius.lg, padding: spacing.xl, gap: spacing.xs }}
           >
-            <AppText variant="bodySm" style={{ color: 'rgba(255,255,255,0.86)' }}>
+            <AppText variant="bodySm" weight="600" style={{ color: colors.text, opacity: 0.75 }}>
               Total revenue
             </AppText>
             <AppText
               variant="display"
               numberOfLines={1}
               adjustsFontSizeToFit
-              style={{ color: '#FFFFFF', fontSize: 34, lineHeight: 40 }}
+              style={{ color: colors.text, fontSize: 34, lineHeight: 42 }}
             >
               {formatMoney(kpis.totalRevenue, store)}
             </AppText>
-            <AppText variant="bodySm" style={{ color: 'rgba(255,255,255,0.86)' }}>
+            <AppText variant="bodySm" style={{ color: colors.text, opacity: 0.75 }}>
               {formatMoney(kpis.averageOrderValue, store)} average order
             </AppText>
           </GradientView>
@@ -174,13 +176,13 @@ export function DashboardScreen() {
               label="Orders"
               value={kpis.totalOrders}
               icon={ShoppingCart}
-              color={colors.primary}
+              color={colors.text}
             />
             <KpiTile
               label="Customers"
               value={kpis.totalCustomers}
               icon={Users}
-              color={colors.accent}
+              color={colors.warning}
             />
             <KpiTile
               label="Products"
@@ -200,7 +202,7 @@ export function DashboardScreen() {
 
       {topProducts.length > 0 ? (
         <AppCard style={{ gap: spacing.md }}>
-          <AppText variant="h3">Best sellers</AppText>
+          <SectionTitle>Best sellers</SectionTitle>
           {topProducts.map((p) => (
             <View
               key={p.sku}
@@ -220,7 +222,7 @@ export function DashboardScreen() {
 
       {status !== 'loading' ? (
         <AppCard style={{ gap: spacing.md }}>
-          <AppText variant="h3">Recent alerts</AppText>
+          <SectionTitle>Recent alerts</SectionTitle>
           {notifications.length === 0 ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
               <BellOff size={20} color={colors.textMuted} strokeWidth={1.6} />
@@ -237,7 +239,7 @@ export function DashboardScreen() {
                   height: 8,
                   borderRadius: 4,
                   marginTop: 7,
-                  backgroundColor: n.isRead ? colors.border : colors.primary,
+                  backgroundColor: n.isRead ? colors.border : colors.text,
                 }}
               />
               <View style={{ flex: 1 }}>
@@ -258,7 +260,7 @@ export function DashboardScreen() {
 
       {store?.featureFlags ? (
         <AppCard style={{ gap: spacing.md }}>
-          <AppText variant="h3">Store features</AppText>
+          <SectionTitle>Store features</SectionTitle>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
             {(Object.keys(FEATURE_LABELS) as FeatureFlag[]).map((flag) => {
               const enabled = store.featureFlags[flag];

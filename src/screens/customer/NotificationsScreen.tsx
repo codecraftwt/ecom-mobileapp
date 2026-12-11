@@ -24,14 +24,14 @@ import { summarize } from '../../utils/product';
 
 /** Steps of the shopper's own orders, messages the store sent them, and current offers. */
 export function NotificationsScreen() {
-  const { colors, tints, spacing, radius } = useTheme();
+  const { colors, tints, spacing, radius, mode } = useTheme();
   const insets = useSafeAreaInsets();
-  const push = useNavStore((s) => s.push);
-  const pop = useNavStore((s) => s.pop);
+  const push = useNavStore(s => s.push);
+  const pop = useNavStore(s => s.pop);
   const { orders, status, load } = useOrdersStore();
-  const products = useCatalogStore((s) => s.products);
-  const loadCatalog = useCatalogStore((s) => s.load);
-  const seenAt = useShopper((s) => s.updatesSeenAt);
+  const products = useCatalogStore(s => s.products);
+  const loadCatalog = useCatalogStore(s => s.load);
+  const seenAt = useShopper(s => s.updatesSeenAt);
   // Frozen on open, so unread markers stay visible while the list is being read.
   const [seenBefore] = useState(seenAt);
   const [tab, setTab] = useState<'orders' | 'messages' | 'offers'>('orders');
@@ -40,7 +40,11 @@ export function NotificationsScreen() {
     load().finally(() => useShopperStore.getState().markUpdatesSeen());
   }, [load]);
 
-  const { messages, status: messagesStatus, load: loadMessages } = useMessagesStore();
+  const {
+    messages,
+    status: messagesStatus,
+    load: loadMessages,
+  } = useMessagesStore();
   useEffect(() => {
     void loadMessages();
   }, [loadMessages]);
@@ -49,9 +53,9 @@ export function NotificationsScreen() {
   const [newIds, setNewIds] = useState<string[]>([]);
   useEffect(() => {
     if (tab !== 'messages') return;
-    const unread = messages.filter((m) => !m.isRead).map((m) => m._id);
+    const unread = messages.filter(m => !m.isRead).map(m => m._id);
     if (unread.length === 0) return;
-    setNewIds((ids) => [...new Set([...ids, ...unread])]);
+    setNewIds(ids => [...new Set([...ids, ...unread])]);
     void useMessagesStore.getState().markAllRead();
   }, [tab, messages]);
 
@@ -59,7 +63,7 @@ export function NotificationsScreen() {
   const offers = useMemo(
     () =>
       products
-        .filter((p) => summarize(p).discount > 0 && summarize(p).stock > 0)
+        .filter(p => summarize(p).discount > 0 && summarize(p).stock > 0)
         .sort((a, b) => summarize(b).discount - summarize(a).discount),
     [products],
   );
@@ -76,22 +80,31 @@ export function NotificationsScreen() {
         />
       );
     }
-    return updates.map((update) => {
-      const unread = update.status !== 'pending' && update.createdAt > seenBefore;
+    return updates.map(update => {
+      const unread =
+        update.status !== 'pending' && update.createdAt > seenBefore;
       const first = update.order.items[0];
       return (
         <Pressable
           key={update.id}
           onPress={() => push({ name: 'orderDetail', order: update.order })}
           accessibilityRole="button"
-          accessibilityLabel={`${unread ? 'New. ' : ''}${ORDER_STATUS[update.status].label}, order ${update.order.orderNumber}`}
+          accessibilityLabel={`${unread ? 'New. ' : ''}${
+            ORDER_STATUS[update.status].label
+          }, order ${update.order.orderNumber}`}
           style={({ pressed }) => ({
             flexDirection: 'row',
             alignItems: 'center',
             gap: spacing.md,
             padding: spacing.md,
             borderRadius: radius.lg,
-            backgroundColor: unread ? tints.primarySoft : colors.surface,
+            backgroundColor: unread ? tints.cream : colors.surface,
+            borderWidth: 1,
+            borderColor: unread
+              ? colors.accent
+              : mode === 'dark'
+              ? colors.border
+              : 'rgba(0,0,0,0.06)',
             opacity: pressed ? 0.7 : 1,
           })}
         >
@@ -99,7 +112,7 @@ export function NotificationsScreen() {
             uri={first?.imageUrl}
             title={first?.title ?? ''}
             iconSize={24}
-            style={{ width: 54, height: 62, borderRadius: radius.sm }}
+            style={{ width: 54, height: 54, borderRadius: radius.md }}
           />
           <View style={{ flex: 1, gap: 1 }}>
             <AppText weight="600">{ORDER_STATUS[update.status].label}</AppText>
@@ -113,7 +126,12 @@ export function NotificationsScreen() {
           </View>
           {unread ? (
             <View
-              style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: colors.primary }}
+              style={{
+                width: 8,
+                height: 8,
+                borderRadius: 4,
+                backgroundColor: colors.text,
+              }}
             />
           ) : null}
         </Pressable>
@@ -122,7 +140,8 @@ export function NotificationsScreen() {
   }
 
   function renderMessages() {
-    if (messagesStatus === 'error') return <ErrorState onRetry={() => void loadMessages()} />;
+    if (messagesStatus === 'error')
+      return <ErrorState onRetry={() => void loadMessages()} />;
     if (messagesStatus !== 'ready') return <SkeletonList />;
     if (messages.length === 0) {
       return (
@@ -133,14 +152,22 @@ export function NotificationsScreen() {
         />
       );
     }
-    return messages.map((message) => (
+    return messages.map(message => (
       <View
         key={message._id}
         style={{
           gap: 2,
           padding: spacing.lg,
           borderRadius: radius.lg,
-          backgroundColor: newIds.includes(message._id) ? tints.primarySoft : colors.surface,
+          backgroundColor: newIds.includes(message._id)
+            ? tints.cream
+            : colors.surface,
+          borderWidth: 1,
+          borderColor: newIds.includes(message._id)
+            ? colors.accent
+            : mode === 'dark'
+            ? colors.border
+            : 'rgba(0,0,0,0.06)',
         }}
       >
         <AppText weight="600">{message.title}</AppText>
@@ -159,7 +186,10 @@ export function NotificationsScreen() {
         await Promise.all([load(), loadMessages(), loadCatalog()]);
       }}
       header={<ScreenHeader title="Notifications" onBack={pop} />}
-      contentContainerStyle={{ gap: spacing.md, paddingBottom: insets.bottom + spacing.lg }}
+      contentContainerStyle={{
+        gap: spacing.md,
+        paddingBottom: insets.bottom + spacing.lg,
+      }}
     >
       <SegmentedControl
         value={tab}

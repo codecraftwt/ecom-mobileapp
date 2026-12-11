@@ -88,14 +88,22 @@ export function resolveBundledFontFamily(cssFont?: string): FontWeightFamily {
   if (primary && BUNDLED_FONTS[primary]) {
     return BUNDLED_FONTS[primary];
   }
-  return BUNDLED_FONTS.rubik;
+  return BUNDLED_FONTS.poppins;
 }
 
+/** The API's untouched defaults (emapi StoreTheme); the app keeps its own rounder look for those. */
+const PLATFORM_RADIUS = { sm: '6px', md: '10px', lg: '16px' };
+const APP_RADIUS = { sm: 8, md: 12, lg: 16 };
+
 export function buildRadiusScale(theme?: StoreTheme | null): RadiusScale {
+  const r = theme?.radius;
+  const customised =
+    !!r && (r.sm !== PLATFORM_RADIUS.sm || r.md !== PLATFORM_RADIUS.md || r.lg !== PLATFORM_RADIUS.lg);
+  if (!customised) return { ...APP_RADIUS, full: 9999 };
   return {
-    sm: parseRadiusPx(theme?.radius?.sm, 8),
-    md: parseRadiusPx(theme?.radius?.md, 12),
-    lg: parseRadiusPx(theme?.radius?.lg, 18),
+    sm: parseRadiusPx(r?.sm, APP_RADIUS.sm),
+    md: parseRadiusPx(r?.md, APP_RADIUS.md),
+    lg: parseRadiusPx(r?.lg, APP_RADIUS.lg),
     full: 9999,
   };
 }
@@ -106,48 +114,42 @@ export function buildTypographyScale(theme?: StoreTheme | null): TypographyScale
     ? resolveBundledFontFamily(theme.typography.headingFontFamily)
     : fonts;
 
-  // A store that picked a bundled heading font gets it in hero headlines too.
-  const headingKey = primaryFontName(
-    theme?.typography?.headingFontFamily || theme?.typography?.fontFamily,
-  );
-  const editorialFont =
-    headingKey && BUNDLED_FONTS[headingKey] ? headingFonts.semiBold : BUNDLED_FONTS.intrepid.regular;
-
   return {
     fonts,
     headingFonts,
-    editorial: { fontFamily: editorialFont, fontSize: 32, lineHeight: 37, letterSpacing: -0.6 },
+    // Heavy geometric headlines for banners and hero moments.
+    editorial: { fontFamily: headingFonts.bold, fontSize: 24, lineHeight: 30, letterSpacing: -0.4 },
     display: { fontFamily: headingFonts.bold, fontSize: 28, lineHeight: 34, letterSpacing: -0.5 },
-    h1: { fontFamily: headingFonts.semiBold, fontSize: 22, lineHeight: 28, letterSpacing: -0.3 },
-    h2: { fontFamily: headingFonts.semiBold, fontSize: 18, lineHeight: 24, letterSpacing: -0.2 },
-    h3: { fontFamily: headingFonts.semiBold, fontSize: 15, lineHeight: 21 },
-    body: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 22 },
+    h1: { fontFamily: headingFonts.bold, fontSize: 22, lineHeight: 30, letterSpacing: -0.3 },
+    h2: { fontFamily: headingFonts.bold, fontSize: 18, lineHeight: 26, letterSpacing: -0.2 },
+    h3: { fontFamily: headingFonts.semiBold, fontSize: 15, lineHeight: 22 },
+    body: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 21 },
     bodySm: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 19 },
-    caption: { fontFamily: fonts.regular, fontSize: 12, lineHeight: 16 },
+    caption: { fontFamily: fonts.regular, fontSize: 11.5, lineHeight: 16 },
     button: { fontFamily: fonts.semiBold, fontSize: 15, lineHeight: 20 },
-    input: { fontFamily: fonts.regular, fontSize: 15 },
+    input: { fontFamily: fonts.regular, fontSize: 14 },
   };
 }
 
 export const SHADOWS: ShadowScale = {
   sm: Platform.select({
     ios: {
-      shadowColor: '#1C1420',
-      shadowOffset: { width: 0, height: 2 },
+      shadowColor: '#1A1A1A',
+      shadowOffset: { width: 0, height: 4 },
       shadowOpacity: 0.06,
-      shadowRadius: 6,
+      shadowRadius: 10,
     },
     android: { elevation: 2 },
     default: {},
   }) as ViewStyle,
   md: Platform.select({
     ios: {
-      shadowColor: '#1C1420',
-      shadowOffset: { width: 0, height: 6 },
-      shadowOpacity: 0.1,
-      shadowRadius: 14,
+      shadowColor: '#1A1A1A',
+      shadowOffset: { width: 0, height: 10 },
+      shadowOpacity: 0.12,
+      shadowRadius: 24,
     },
-    android: { elevation: 5 },
+    android: { elevation: 6 },
     default: {},
   }) as ViewStyle,
 };

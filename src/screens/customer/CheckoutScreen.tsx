@@ -18,6 +18,8 @@ import {
   AppText,
   EmptyState,
   ScreenHeader,
+  IconTile,
+  SectionTitle,
   StickyFooter,
 } from '../../components/ui';
 import { useNavStore } from '../../navigation/useNavStore';
@@ -184,7 +186,7 @@ export function CheckoutScreen() {
     >
       <AppCard style={{ gap: spacing.md }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-          <AppText variant="h3">Deliver to</AppText>
+          <SectionTitle>Deliver to</SectionTitle>
           {address ? (
             <Pressable
               hitSlop={12}
@@ -200,7 +202,7 @@ export function CheckoutScreen() {
         </View>
         {address ? (
           <View style={{ flexDirection: 'row', gap: spacing.md }}>
-            <MapPin size={20} color={colors.primary} strokeWidth={1.7} />
+            <IconTile icon={MapPin} />
             <View style={{ flex: 1, gap: 2 }}>
               <AppText weight="600">
                 {address.name} · {address.label}
@@ -258,9 +260,9 @@ export function CheckoutScreen() {
       </AppCard>
 
       <AppCard style={{ gap: spacing.sm }}>
-        <AppText variant="h3" style={{ marginBottom: spacing.xs }}>
-          Payment
-        </AppText>
+        <View style={{ marginBottom: spacing.xs }}>
+          <SectionTitle>Payment</SectionTitle>
+        </View>
         {methods.length === 0 ? (
           <AppText variant="bodySm" tone="error">
             This store isn't taking payments right now. Please try again later.
@@ -282,11 +284,11 @@ export function CheckoutScreen() {
                 padding: spacing.md,
                 borderRadius: radius.md,
                 borderWidth: 1.5,
-                borderColor: selected ? colors.primary : colors.border,
-                backgroundColor: selected ? tints.primarySoft : colors.surface,
+                borderColor: selected ? colors.text : colors.border,
+                backgroundColor: selected ? tints.cream : colors.surface,
               }}
             >
-              <Icon size={22} color={selected ? colors.primary : colors.text} strokeWidth={1.6} />
+              <Icon size={22} color={colors.text} strokeWidth={1.6} />
               <View style={{ flex: 1 }}>
                 <AppText weight="600">{PAYMENT_LABEL[value]}</AppText>
                 <AppText variant="caption" tone="muted">
@@ -299,7 +301,7 @@ export function CheckoutScreen() {
                   height: 20,
                   borderRadius: 10,
                   borderWidth: selected ? 6 : 1.5,
-                  borderColor: selected ? colors.primary : colors.textMuted,
+                  borderColor: selected ? colors.text : colors.textMuted,
                 }}
               />
             </Pressable>
@@ -309,7 +311,7 @@ export function CheckoutScreen() {
 
       {flags?.coupons ? (
         <AppCard style={{ gap: spacing.md }}>
-          <AppText variant="h3">Promo code</AppText>
+          <SectionTitle>Promo code</SectionTitle>
           <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm }}>
             <AppInput
               icon={TicketPercent}
@@ -351,7 +353,7 @@ export function CheckoutScreen() {
       ) : null}
 
       <AppCard style={{ gap: spacing.md }}>
-        <AppText variant="h3">Order summary</AppText>
+        <SectionTitle>Order summary</SectionTitle>
         <PriceSummary
           lines={[
             { label: 'Subtotal', amount: subtotal },

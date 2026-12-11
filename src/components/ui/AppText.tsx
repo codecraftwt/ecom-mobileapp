@@ -22,7 +22,7 @@ export function AppText({
   children,
   ...rest
 }: AppTextProps) {
-  const { colors, typography } = useTheme();
+  const { colors, tints, typography } = useTheme();
 
   const colorMap: Record<TextTone, string> = {
     text: colors.text,
@@ -32,7 +32,7 @@ export function AppText({
     success: colors.success,
     warning: colors.warning,
     error: colors.error,
-    accent: colors.accent,
+    accent: tints.accentText,
   };
 
   // Map weight to the actual bundled .ttf font file so Android renders crisp weights

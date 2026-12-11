@@ -18,7 +18,9 @@ export function QuantityStepper({
   busy?: boolean;
   onChange: (next: number) => void;
 }) {
-  const { colors, tints, radius } = useTheme();
+  const { colors, radius } = useTheme();
+  // Same green stepper as the ADD button on product cards.
+  const fg = colors.primaryForeground;
   const removes = min === 0 && value === 1;
 
   const step = (next: number, label: string, enabled: boolean, icon: React.ReactNode) => (
@@ -30,11 +32,11 @@ export function QuantityStepper({
       accessibilityLabel={label}
       accessibilityState={{ disabled: !enabled || busy }}
       style={({ pressed }) => ({
-        width: 38,
-        height: 36,
+        width: 34,
+        height: 34,
         alignItems: 'center',
         justifyContent: 'center',
-        opacity: !enabled ? 0.3 : pressed ? 0.5 : 1,
+        opacity: !enabled ? 0.4 : pressed ? 0.6 : 1,
       })}
     >
       {icon}
@@ -47,8 +49,8 @@ export function QuantityStepper({
         flexDirection: 'row',
         alignItems: 'center',
         alignSelf: 'flex-start',
-        borderRadius: radius.md,
-        backgroundColor: tints.sunken,
+        borderRadius: radius.sm,
+        backgroundColor: colors.primary,
       }}
     >
       {step(
@@ -56,16 +58,16 @@ export function QuantityStepper({
         removes ? 'Remove item' : 'Decrease quantity',
         value > min,
         removes ? (
-          <Trash2 size={15} color={colors.text} />
+          <Trash2 size={14} color={fg} strokeWidth={2.4} />
         ) : (
-          <Minus size={15} color={colors.text} />
+          <Minus size={14} color={fg} strokeWidth={3} />
         ),
       )}
       <View style={{ minWidth: 26, alignItems: 'center' }}>
         {busy ? (
-          <ActivityIndicator size="small" color={colors.primary} />
+          <ActivityIndicator size="small" color={fg} />
         ) : (
-          <AppText weight="600" accessibilityLabel={`Quantity ${value}`}>
+          <AppText weight="700" style={{ color: fg }} accessibilityLabel={`Quantity ${value}`}>
             {value}
           </AppText>
         )}
@@ -74,7 +76,7 @@ export function QuantityStepper({
         value + 1,
         'Increase quantity',
         max === undefined || value < max,
-        <Plus size={15} color={colors.text} />,
+        <Plus size={14} color={fg} strokeWidth={3} />,
       )}
     </View>
   );

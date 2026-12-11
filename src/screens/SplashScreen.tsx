@@ -1,11 +1,11 @@
 import React, { useEffect, useRef } from 'react';
-import { ActivityIndicator, Animated, Easing, StatusBar } from 'react-native';
+import { ActivityIndicator, Animated, Easing, StatusBar, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText, BrandMark, GradientView } from '../components/ui';
 import { useTheme } from '../theme/ThemeProvider';
 
 export function SplashScreen() {
-  const { store, tints, spacing } = useTheme();
+  const { colors, store, tints, spacing, mode } = useTheme();
   const insets = useSafeAreaInsets();
   const enter = useRef(new Animated.Value(0)).current;
 
@@ -20,8 +20,9 @@ export function SplashScreen() {
 
   return (
     <GradientView
-      from={tints.heroFrom}
-      to={tints.heroTo}
+      vertical
+      from={tints.headerTop}
+      to={tints.headerBottom}
       style={{
         flex: 1,
         alignItems: 'center',
@@ -29,7 +30,7 @@ export function SplashScreen() {
         paddingHorizontal: spacing.xl,
       }}
     >
-      <StatusBar barStyle="light-content" />
+      <StatusBar barStyle={mode === 'dark' ? 'light-content' : 'dark-content'} />
       <Animated.View
         style={{
           alignItems: 'center',
@@ -39,22 +40,24 @@ export function SplashScreen() {
           ],
         }}
       >
-        <BrandMark size={84} />
+        <View style={{ padding: 6, borderRadius: 30, backgroundColor: colors.surface }}>
+          <BrandMark size={84} />
+        </View>
         <AppText
           variant="editorial"
           align="center"
-          style={{ color: '#FFFFFF', marginTop: spacing.xl }}
+          style={{ marginTop: spacing.xl }}
         >
           {store?.name || 'Store'}
         </AppText>
         {store?.tagline ? (
-          <AppText align="center" style={{ color: 'rgba(255,255,255,0.84)', marginTop: spacing.xs }}>
+          <AppText align="center" tone="muted" style={{ marginTop: spacing.xs }}>
             {store.tagline}
           </AppText>
         ) : null}
       </Animated.View>
       <ActivityIndicator
-        color="#FFFFFF"
+        color={colors.text}
         accessibilityLabel="Loading"
         style={{ position: 'absolute', bottom: insets.bottom + spacing.xxl }}
       />

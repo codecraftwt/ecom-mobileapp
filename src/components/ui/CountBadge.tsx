@@ -5,7 +5,7 @@ import { AppText } from './AppText';
 
 /** Counter pinned to an icon's corner. Pops when the number changes. */
 export function CountBadge({ count }: { count: number }) {
-  const { colors, radius } = useTheme();
+  const { colors, tints, radius } = useTheme();
   const scale = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
@@ -26,7 +26,9 @@ export function CountBadge({ count }: { count: number }) {
         height: 18,
         paddingHorizontal: 4,
         borderRadius: radius.full,
-        backgroundColor: colors.primary,
+        backgroundColor: colors.accent,
+        borderWidth: 1.5,
+        borderColor: colors.surface,
         alignItems: 'center',
         justifyContent: 'center',
         transform: [{ scale }],
@@ -35,7 +37,7 @@ export function CountBadge({ count }: { count: number }) {
       <AppText
         weight="700"
         maxFontSizeMultiplier={1}
-        style={{ fontSize: 10, lineHeight: 13, color: colors.primaryForeground }}
+        style={{ fontSize: 10, lineHeight: 13, color: tints.onAccent }}
       >
         {count > 99 ? '99+' : count}
       </AppText>

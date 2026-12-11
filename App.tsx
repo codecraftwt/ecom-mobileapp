@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { StatusBar, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ToastHost } from './src/components/ui';
@@ -9,12 +9,20 @@ import { SplashScreen } from './src/screens/SplashScreen';
 import { useAuthStore } from './src/stores/useAuthStore';
 import { ThemeProvider, useTheme } from './src/theme/ThemeProvider';
 
+const SPLASH_DURATION_MS = 3500;
+
 function AppShell() {
   const { colors, mode, isLoaded } = useTheme();
   const user = useAuthStore((s) => s.user);
   const hasHydrated = useAuthStore((s) => s.hasHydrated);
+  const [minSplashDone, setMinSplashDone] = useState(false);
 
-  if (!isLoaded || !hasHydrated) {
+  useEffect(() => {
+    const timer = setTimeout(() => setMinSplashDone(true), SPLASH_DURATION_MS);
+    return () => clearTimeout(timer);
+  }, []);
+
+  if (!isLoaded || !hasHydrated || !minSplashDone) {
     return <SplashScreen />;
   }
 

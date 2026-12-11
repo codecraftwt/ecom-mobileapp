@@ -1,6 +1,7 @@
 import { Heart, House, LayoutGrid, ShoppingBag, User } from 'lucide-react-native';
 import React, { useEffect, useState } from 'react';
 import { BackHandler, StatusBar, View } from 'react-native';
+import { CartBar } from '../components/commerce';
 import { TabBar } from '../components/ui';
 import { AccountScreen } from '../screens/customer/AccountScreen';
 import { AddressesScreen } from '../screens/customer/AddressesScreen';
@@ -35,8 +36,6 @@ const TAB_SCREENS: Record<CustomerTab, React.ReactElement> = {
 };
 
 /** Screens whose top edge follows the light or dark theme. */
-const PLAIN_TOP_ROUTES: Array<Route['name']> = ['product', 'search', 'orderSuccess'];
-
 function renderRoute(route: Route): React.ReactNode {
   const { pop } = useNavStore.getState();
   switch (route.name) {
@@ -99,9 +98,8 @@ export function CustomerApp() {
     return () => sub.remove();
   }, []);
 
-  const topRoute = useNavStore((s) => [...s.stack].reverse().find((e) => !e.closing)?.route.name);
-  // Every other screen runs the brand gradient up under the clock.
-  const lightClock = mode === 'dark' || !topRoute || !PLAIN_TOP_ROUTES.includes(topRoute);
+  // Every screen has a light top now, so the clock is dark except in dark mode.
+  const lightClock = mode === 'dark';
 
   return (
     <View style={{ flex: 1 }}>
@@ -119,6 +117,8 @@ export function CustomerApp() {
                 {TAB_SCREENS[key]}
               </View>
             ))}
+          {/* Shopping tabs keep the bag one tap away. */}
+          {tab === 'home' || tab === 'shop' || tab === 'wishlist' ? <CartBar /> : null}
         </View>
         <TabBar
           active={tab}

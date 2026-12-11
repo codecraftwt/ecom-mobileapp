@@ -259,8 +259,8 @@ export function CatalogScreen() {
                   justifyContent: 'space-between',
                   gap: spacing.md,
                   borderWidth: 1.5,
-                  borderColor: active ? colors.primary : colors.border,
-                  backgroundColor: active ? tints.primarySoft : colors.surface,
+                  borderColor: active ? colors.text : colors.border,
+                  backgroundColor: active ? tints.cream : colors.surface,
                   borderRadius: radius.md,
                   padding: spacing.md,
                 }}

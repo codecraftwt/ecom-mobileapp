@@ -9,7 +9,8 @@ export function AppBadge({ label, tone = 'neutral' }: { label: string; tone?: Ba
   const { colors, tints, radius, spacing } = useTheme();
 
   const look: Record<BadgeTone, { fg: string; bg: string }> = {
-    primary: { fg: colors.primary, bg: tints.primarySoft },
+    // Brand highlight: ink on pale yellow, so it never reads as "success".
+    primary: { fg: colors.text, bg: tints.cream },
     success: { fg: colors.success, bg: tints.successSoft },
     warning: { fg: colors.warning, bg: tints.warningSoft },
     error: { fg: colors.error, bg: tints.errorSoft },

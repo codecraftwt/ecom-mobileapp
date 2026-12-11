@@ -57,8 +57,8 @@ export function WishlistButton({
       <Animated.View style={{ transform: [{ scale }] }}>
         <Heart
           size={size * 0.5}
-          color={saved ? colors.primary : colors.text}
-          fill={saved ? colors.primary : 'transparent'}
+          color={saved ? colors.error : colors.text}
+          fill={saved ? colors.error : 'transparent'}
           strokeWidth={1.9}
         />
       </Animated.View>

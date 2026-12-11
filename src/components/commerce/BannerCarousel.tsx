@@ -78,6 +78,18 @@ export function BannerCarousel({ banners }: { banners: Banner[] }) {
                 alignItems: 'center',
               }}
             >
+              <View
+                pointerEvents="none"
+                style={{
+                  position: 'absolute',
+                  width: height * 1.1,
+                  height: height * 1.1,
+                  borderRadius: height,
+                  right: -height * 0.35,
+                  top: -height * 0.25,
+                  backgroundColor: 'rgba(255,255,255,0.08)',
+                }}
+              />
               <View style={{ flex: 1, paddingLeft: spacing.xl, paddingRight: spacing.sm }}>
                 <AppText
                   variant="editorial"
@@ -115,11 +127,11 @@ export function BannerCarousel({ banners }: { banners: Banner[] }) {
                       variant="bodySm"
                       weight="600"
                       maxFontSizeMultiplier={1.1}
-                      style={{ color: '#1C1420' }}
+                      style={{ color: '#1A1A1A' }}
                     >
                       {banner.cta}
                     </AppText>
-                    <ArrowRight size={14} color="#1C1420" />
+                    <ArrowRight size={14} color="#1A1A1A" />
                   </View>
                 ) : null}
               </View>
@@ -132,8 +144,10 @@ export function BannerCarousel({ banners }: { banners: Banner[] }) {
                   height: height * 0.8,
                   marginRight: spacing.lg,
                   borderRadius: radius.lg,
+                  borderWidth: 3,
+                  borderColor: 'rgba(255,255,255,0.35)',
                   // Keeps cut-out product photos legible on the gradient in both modes.
-                  backgroundColor: '#F8F1F5',
+                  backgroundColor: '#F5F5FB',
                 }}
               />
             </GradientView>
@@ -147,10 +161,10 @@ export function BannerCarousel({ banners }: { banners: Banner[] }) {
             <View
               key={banner.id}
               style={{
-                width: i === index ? 20 : 6,
+                width: i === index ? 22 : 6,
                 height: 6,
                 borderRadius: radius.full,
-                backgroundColor: i === index ? colors.primary : colors.border,
+                backgroundColor: i === index ? colors.text : colors.border,
               }}
             />
           ))}

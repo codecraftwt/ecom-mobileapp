@@ -1,13 +1,12 @@
 import { ShoppingBag } from 'lucide-react-native';
 import React from 'react';
-import { Image } from 'react-native';
+import { Image, View } from 'react-native';
 import { resolveMediaUrl } from '../../services/api';
 import { useTheme } from '../../theme/ThemeProvider';
-import { GradientView } from './GradientView';
 
 /** The store's uploaded logo, or a branded bag when there is none. */
 export function BrandMark({ size = 36 }: { size?: number }) {
-  const { theme, tints, mode } = useTheme();
+  const { theme, colors, mode } = useTheme();
   const logoUrl =
     mode === 'dark'
       ? theme?.branding.logoDarkUrl || theme?.branding.logoLightUrl
@@ -24,10 +23,9 @@ export function BrandMark({ size = 36 }: { size?: number }) {
   }
 
   return (
-    <GradientView
-      from={tints.heroTo}
-      to={tints.heroFrom}
+    <View
       style={{
+        backgroundColor: colors.accent,
         width: size,
         height: size,
         borderRadius: size * 0.28,
@@ -35,7 +33,7 @@ export function BrandMark({ size = 36 }: { size?: number }) {
         justifyContent: 'center',
       }}
     >
-      <ShoppingBag size={size * 0.5} color="#FFFFFF" strokeWidth={1.8} />
-    </GradientView>
+      <ShoppingBag size={size * 0.5} color="#1A1A1A" strokeWidth={2} />
+    </View>
   );
 }

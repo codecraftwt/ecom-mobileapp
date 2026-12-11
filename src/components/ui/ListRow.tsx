@@ -24,7 +24,7 @@ export function ListRow({
   last?: boolean;
   onPress?: () => void;
 }) {
-  const { colors, tints, spacing } = useTheme();
+  const { colors, tints, radius, spacing } = useTheme();
   const isSwitch = checked !== undefined;
   const showChevron = onPress && tone !== 'error' && !isSwitch;
 
@@ -38,12 +38,24 @@ export function ListRow({
       style={({ pressed }) => ({
         flexDirection: 'row',
         alignItems: 'center',
-        gap: spacing.lg,
+        gap: spacing.md,
         paddingLeft: spacing.lg,
         backgroundColor: pressed ? tints.sunken : 'transparent',
       })}
     >
-      <Icon size={20} color={tone === 'error' ? colors.error : colors.text} strokeWidth={1.7} />
+      {/* Icons sit on small brand-yellow tiles, the same as on the product page. */}
+      <View
+        style={{
+          width: 34,
+          height: 34,
+          borderRadius: radius.sm,
+          backgroundColor: tone === 'error' ? tints.errorSoft : colors.accent,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <Icon size={17} color={tone === 'error' ? colors.error : '#1A1A1A'} strokeWidth={1.9} />
+      </View>
       <View
         style={{
           flex: 1,
