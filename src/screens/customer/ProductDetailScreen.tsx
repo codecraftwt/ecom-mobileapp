@@ -468,8 +468,8 @@ export function ProductDetailScreen({ product: initial }: { product: Product }) 
           {store?.featureFlags.codEnabled ? (
             <InfoLine icon={Banknote} text="Cash on delivery available" />
           ) : null}
-          {store?.featureFlags.stripeEnabled || store?.featureFlags.razorpayEnabled ? (
-            <InfoLine icon={CreditCard} text="Online payment available" />
+          {store?.featureFlags.razorpayEnabled ? (
+            <InfoLine icon={CreditCard} text="Online payment (Razorpay) available" />
           ) : null}
         </Section>
 

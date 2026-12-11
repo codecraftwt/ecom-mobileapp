@@ -28,7 +28,6 @@ export const TRACKING_STEPS: OrderStatus[] = [
 
 export const PAYMENT_LABEL: Record<PaymentMethod, string> = {
   cod: 'Cash on delivery',
-  stripe: 'Card (Stripe)',
   razorpay: 'Razorpay',
 };
 

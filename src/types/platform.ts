@@ -50,8 +50,10 @@ export interface StoreConfig {
     coupons: boolean;
     inventoryAlerts: boolean;
     codEnabled: boolean;
-    stripeEnabled: boolean;
     razorpayEnabled: boolean;
+  };
+  paymentConfig?: {
+    razorpayKeyId?: string;
   };
   taxConfig?: {
     enabled: boolean;
@@ -138,7 +140,7 @@ export interface CartItem {
   imageUrl?: string;
 }
 
-export type PaymentMethod = 'cod' | 'stripe' | 'razorpay';
+export type PaymentMethod = 'cod' | 'razorpay';
 
 export type OrderStatus =
   | 'pending'
@@ -185,6 +187,10 @@ export interface Order {
   payment?: {
     method: PaymentMethod;
     status: 'pending' | 'paid' | 'failed' | 'refunded' | 'partially_refunded';
+    transactionId?: string;
+    razorpayOrderId?: string;
+    razorpayPaymentId?: string;
+    failureReason?: string;
   };
   fulfillment: {
     carrier?: string;

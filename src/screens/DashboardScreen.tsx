@@ -55,7 +55,6 @@ const FEATURE_LABELS: Record<FeatureFlag, string> = {
   coupons: 'Coupons',
   inventoryAlerts: 'Stock alerts',
   codEnabled: 'Cash on delivery',
-  stripeEnabled: 'Stripe',
   razorpayEnabled: 'Razorpay',
 };
 

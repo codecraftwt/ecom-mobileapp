@@ -1,6 +1,5 @@
 import {
   Banknote,
-  CreditCard,
   type LucideIcon,
   MapPin,
   ShoppingBag,
@@ -9,6 +8,7 @@ import {
 } from 'lucide-react-native';
 import React, { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
+import RazorpayCheckout from 'react-native-razorpay';
 import { PriceSummary, ProductImage } from '../../components/commerce';
 import {
   AppButton,
@@ -38,12 +38,11 @@ import { PAYMENT_LABEL } from '../../utils/orderStatus';
 
 const PAYMENT_OPTIONS: Array<{
   method: PaymentMethod;
-  flag: 'codEnabled' | 'stripeEnabled' | 'razorpayEnabled';
+  flag: 'codEnabled' | 'razorpayEnabled';
   icon: LucideIcon;
   hint: string;
 }> = [
   { method: 'cod', flag: 'codEnabled', icon: Banknote, hint: 'Pay when your order arrives' },
-  { method: 'stripe', flag: 'stripeEnabled', icon: CreditCard, hint: 'Credit or debit card' },
   { method: 'razorpay', flag: 'razorpayEnabled', icon: Wallet, hint: 'UPI, cards and net banking' },
 ];
 
@@ -113,31 +112,112 @@ export function CheckoutScreen() {
     if (!address || !method) return;
     setPlacing(true);
     setCouponError('');
+    const shippingAddress = {
+      name: address.name,
+      phone: address.phone || undefined,
+      line1: address.line1,
+      line2: address.line2 || undefined,
+      city: address.city,
+      state: address.state,
+      postalCode: address.postalCode,
+      country: address.country,
+    };
+
     try {
-      const res = await apiFetch<{ success: boolean; data: Order }>('/storefront/checkout', {
+      if (method === 'cod') {
+        const res = await apiFetch<{ success: boolean; data: Order }>('/storefront/checkout', {
+          method: 'POST',
+          body: JSON.stringify({
+            shippingAddress,
+            paymentMethod: 'cod',
+            couponCode: code || undefined,
+          }),
+        });
+        resetTo({ name: 'orderSuccess', order: res.data });
+        useCartStore.getState().markOrdered();
+        void useOrdersStore.getState().load();
+        void useCatalogStore.getState().load();
+        return;
+      }
+
+      // Razorpay flow: 1) Create pending Order + Razorpay order on server
+      const initRes = await apiFetch<{
+        success: boolean;
+        data: {
+          order: Order;
+          razorpay: {
+            keyId: string;
+            orderId: string;
+            amount: number;
+            currency: string;
+            name: string;
+            description: string;
+            prefill: { name: string; email: string; contact: string };
+          };
+        };
+      }>('/storefront/payments/razorpay/order', {
         method: 'POST',
         body: JSON.stringify({
-          shippingAddress: {
-            name: address.name,
-            phone: address.phone || undefined,
-            line1: address.line1,
-            line2: address.line2 || undefined,
-            city: address.city,
-            state: address.state,
-            postalCode: address.postalCode,
-            country: address.country,
-          },
-          paymentMethod: method,
+          shippingAddress,
+          paymentMethod: 'razorpay',
           couponCode: code || undefined,
         }),
       });
-      resetTo({ name: 'orderSuccess', order: res.data });
+
+      const { order: pendingOrder, razorpay: rzp } = initRes.data;
+
+      // 2) Open native Razorpay Checkout sheet
+      let rzpSuccess: {
+        razorpay_payment_id: string;
+        razorpay_order_id: string;
+        razorpay_signature: string;
+      };
+      try {
+        rzpSuccess = await RazorpayCheckout.open({
+          key: rzp.keyId,
+          amount: rzp.amount,
+          currency: rzp.currency,
+          name: rzp.name,
+          description: rzp.description,
+          order_id: rzp.orderId,
+          prefill: rzp.prefill,
+          theme: { color: colors.primary },
+        });
+      } catch (rzpErr: unknown) {
+        const desc =
+          typeof rzpErr === 'object' && rzpErr !== null && 'description' in rzpErr
+            ? String((rzpErr as { description?: string }).description || 'Payment cancelled')
+            : 'Payment cancelled';
+        await apiFetch('/storefront/payments/razorpay/failure', {
+          method: 'POST',
+          body: JSON.stringify({ orderId: pendingOrder._id, reason: desc }),
+        }).catch(() => {});
+        void useCatalogStore.getState().load();
+        toast.error(desc);
+        setPlacing(false);
+        return;
+      }
+
+      // 3) Verify HMAC-SHA256 signature on backend and finalize order
+      const verifyRes = await apiFetch<{ success: boolean; data: Order }>(
+        '/storefront/payments/razorpay/verify',
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            orderId: pendingOrder._id,
+            razorpayOrderId: rzpSuccess.razorpay_order_id,
+            razorpayPaymentId: rzpSuccess.razorpay_payment_id,
+            razorpaySignature: rzpSuccess.razorpay_signature,
+          }),
+        },
+      );
+
+      resetTo({ name: 'orderSuccess', order: verifyRes.data });
       useCartStore.getState().markOrdered();
       void useOrdersStore.getState().load();
       void useCatalogStore.getState().load();
     } catch (err) {
       const message = errorMessage(err);
-      // The API checks the code only when the order is placed, so point at the field.
       if (code && err instanceof ApiClientError && /coupon|minimum order/i.test(message)) {
         setCouponError(message);
       }
