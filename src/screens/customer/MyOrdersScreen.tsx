@@ -10,10 +10,12 @@ import {
   Chip,
   EmptyState,
   ErrorState,
+  FadeIn,
   IconTile,
   PressableScale,
   ScreenHeader,
   SkeletonList,
+  staggerDelay,
   useRefresh,
 } from '../../components/ui';
 import { useNavStore } from '../../navigation/useNavStore';
@@ -170,7 +172,11 @@ export function MyOrdersScreen() {
       <FlatList
         data={visible}
         keyExtractor={item => item._id}
-        renderItem={({ item }) => <OrderCard order={item} />}
+        renderItem={({ item, index }) => (
+          <FadeIn delay={index < 6 ? staggerDelay(index) : 0}>
+            <OrderCard order={item} />
+          </FadeIn>
+        )}
         refreshControl={refreshControl}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{

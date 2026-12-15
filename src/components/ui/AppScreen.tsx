@@ -8,6 +8,7 @@ import {
   ViewStyle,
 } from 'react-native';
 import { useTheme } from '../../theme/ThemeProvider';
+import { Cascade } from './FadeIn';
 
 interface AppScreenProps {
   children: React.ReactNode;
@@ -70,7 +71,8 @@ export function AppScreen({
           refreshControl={onRefresh ? refreshControl : undefined}
           contentContainerStyle={[{ padding: basePadding, flexGrow: 1 }, contentContainerStyle]}
         >
-          {children}
+          {/* Sections cascade in, one after another, when the screen opens. */}
+          <Cascade>{children}</Cascade>
         </ScrollView>
       ) : (
         <View style={[{ flex: 1, padding: basePadding }, contentContainerStyle]}>{children}</View>

@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Pressable, View } from 'react-native';
 import { useTheme } from '../../theme/ThemeProvider';
 import { AppText } from './AppText';
+import { Fill } from './Fill';
 
 export function SegmentedControl<T extends string>({
   options,
@@ -45,11 +46,11 @@ export function SegmentedControl<T extends string>({
           bottom: 4,
           left: 4,
           width: segment,
-          borderRadius: radius.md,
-          backgroundColor: colors.surface,
           transform: [{ translateX: position }],
         }}
-      />
+      >
+        <Fill style={{ borderRadius: radius.md, backgroundColor: colors.surface }} />
+      </Animated.View>
       {options.map((option) => (
         <Pressable
           key={option.value}

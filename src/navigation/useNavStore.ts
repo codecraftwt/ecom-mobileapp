@@ -21,7 +21,8 @@ export type Route =
   | { name: 'addresses' }
   | { name: 'addressForm'; addressId?: string }
   | { name: 'notifications' }
-  | { name: 'changePassword' };
+  | { name: 'changePassword' }
+  | { name: 'editProfile' };
 
 export interface StackEntry {
   key: number;

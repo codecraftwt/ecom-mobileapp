@@ -96,6 +96,20 @@ export interface AuthUser {
   };
 }
 
+export type CustomerGender = 'female' | 'male' | 'other' | 'unspecified';
+
+/** The signed-in shopper's own details, from /storefront/profile. */
+export interface CustomerProfile {
+  name: string;
+  email: string;
+  phone: string;
+  /** YYYY-MM-DD, or null when not given. */
+  dateOfBirth: string | null;
+  gender: CustomerGender | null;
+  memberSince?: string;
+  stats?: { ordersCount: number; totalSpent: number };
+}
+
 export interface ProductVariant {
   sku: string;
   title: string;

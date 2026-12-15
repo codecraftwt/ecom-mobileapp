@@ -4,7 +4,7 @@ import { useNavStore } from '../../navigation/useNavStore';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Product } from '../../types/platform';
 import { galleryImages, summarize } from '../../utils/product';
-import { AppText, PressableScale, Skeleton } from '../ui';
+import { AppText, FadeIn, PressableScale, Skeleton, staggerDelay } from '../ui';
 import { formatMoney } from '../../utils/format';
 import { AddButton } from './AddButton';
 import { ProductImage } from './ProductImage';
@@ -18,7 +18,7 @@ export const ProductCard = memo(function ProductCardView({
   width: number;
 }) {
   const { colors, mode, radius, spacing, store } = useTheme();
-  const push = useNavStore((s) => s.push);
+  const push = useNavStore(s => s.push);
   const info = summarize(product);
   const photo = galleryImages(product)[0];
   const soldOut = info.stock === 0;
@@ -27,7 +27,7 @@ export const ProductCard = memo(function ProductCardView({
   const photoHeight = Math.round(photoWidth * 0.95);
 
   return (
-    <View style={{ width }}>
+    <View style={{ width, flexGrow: 1 }}>
       <PressableScale
         onPress={() => push({ name: 'product', product })}
         scaleTo={0.98}
@@ -67,14 +67,25 @@ export const ProductCard = memo(function ProductCardView({
           >
             <AppText
               weight="700"
-              style={{ color: colors.primaryForeground, fontSize: 10, lineHeight: 12 }}
+              style={{
+                color: colors.primaryForeground,
+                fontSize: 10,
+                lineHeight: 12,
+              }}
             >
               {info.discount}%{'\n'}OFF
             </AppText>
           </View>
         ) : null}
 
-        <View style={{ paddingHorizontal: 4, paddingTop: spacing.sm, gap: 2, flexGrow: 1 }}>
+        <View
+          style={{
+            paddingHorizontal: 4,
+            paddingTop: spacing.sm,
+            gap: 2,
+            flexGrow: 1,
+          }}
+        >
           {soldOut || info.stock <= 5 ? (
             <AppText
               weight="600"
@@ -84,7 +95,12 @@ export const ProductCard = memo(function ProductCardView({
               {soldOut ? 'Sold out' : `Only ${info.stock} left`}
             </AppText>
           ) : null}
-          <AppText variant="bodySm" weight="600" numberOfLines={2} style={{ minHeight: 38 }}>
+          <AppText
+            variant="bodySm"
+            weight="600"
+            numberOfLines={2}
+            style={{ minHeight: 38 }}
+          >
             {product.title}
           </AppText>
         </View>
@@ -101,7 +117,11 @@ export const ProductCard = memo(function ProductCardView({
           }}
         >
           <View style={{ flexShrink: 1 }}>
-            <AppText weight="700" numberOfLines={1} style={{ fontSize: 13.5, lineHeight: 18 }}>
+            <AppText
+              weight="700"
+              numberOfLines={1}
+              style={{ fontSize: 13.5, lineHeight: 18 }}
+            >
               {info.hasPriceRange ? 'From ' : ''}
               {formatMoney(info.price, store)}
             </AppText>
@@ -109,7 +129,11 @@ export const ProductCard = memo(function ProductCardView({
               <AppText
                 tone="muted"
                 numberOfLines={1}
-                style={{ fontSize: 11, lineHeight: 14, textDecorationLine: 'line-through' }}
+                style={{
+                  fontSize: 11,
+                  lineHeight: 14,
+                  textDecorationLine: 'line-through',
+                }}
               >
                 {formatMoney(info.compareAtPrice, store)}
               </AppText>
@@ -141,7 +165,9 @@ export function useProductGrid() {
   return {
     columns,
     gap,
-    cardWidth: Math.floor((width - spacing.lg * 2 - gap * (columns - 1)) / columns),
+    cardWidth: Math.floor(
+      (width - spacing.lg * 2 - gap * (columns - 1)) / columns,
+    ),
   };
 }
 
@@ -156,8 +182,14 @@ export function ProductGrid({
   const { columns, gap, cardWidth } = useProductGrid();
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap }}>
-      {products.map((product) => (
-        <ProductCard key={product._id} product={product} width={cardWidth} />
+      {products.map((product, i) => (
+        <FadeIn
+          key={product._id}
+          delay={staggerDelay(i)}
+          style={{ width: cardWidth }}
+        >
+          <ProductCard product={product} width={cardWidth} />
+        </FadeIn>
       ))}
       {filler && products.length % columns !== 0 ? (
         <View style={{ width: cardWidth }}>{filler}</View>
@@ -170,7 +202,10 @@ export function ProductGridSkeleton({ count = 6 }: { count?: number }) {
   const { colors, radius, spacing } = useTheme();
   const { gap, cardWidth } = useProductGrid();
   return (
-    <View accessibilityLabel="Loading" style={{ flexDirection: 'row', flexWrap: 'wrap', gap }}>
+    <View
+      accessibilityLabel="Loading"
+      style={{ flexDirection: 'row', flexWrap: 'wrap', gap }}
+    >
       {Array.from({ length: count }, (_, i) => (
         <View
           key={i}
@@ -204,10 +239,21 @@ export function ProductRail({ products }: { products: Product[] }) {
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
-      contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingVertical: spacing.xs, gap: spacing.md }}
+      contentContainerStyle={{
+        paddingHorizontal: spacing.lg,
+        paddingVertical: spacing.xs,
+        gap: spacing.md,
+      }}
     >
-      {products.map((product) => (
-        <ProductCard key={product._id} product={product} width={cardWidth} />
+      {products.map((product, i) => (
+        <FadeIn
+          key={product._id}
+          delay={staggerDelay(i)}
+          offset={0}
+          style={{ width: cardWidth }}
+        >
+          <ProductCard product={product} width={cardWidth} />
+        </FadeIn>
       ))}
     </ScrollView>
   );

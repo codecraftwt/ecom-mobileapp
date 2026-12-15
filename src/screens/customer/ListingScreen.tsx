@@ -35,10 +35,12 @@ import {
   Chip,
   EmptyState,
   ErrorState,
+  FadeIn,
   GradientView,
   IconButton,
   ScreenHeader,
   Sheet,
+  staggerDelay,
   useRefresh,
 } from '../../components/ui';
 import { useNavStore } from '../../navigation/useNavStore';
@@ -477,8 +479,14 @@ export function ListingScreen({
         data={visible}
         numColumns={columns}
         keyExtractor={item => item._id}
-        renderItem={({ item }) => (
-          <ProductCard product={item} width={cardWidth} />
+        renderItem={({ item, index }) => (
+          // The first screenful cascades in; later rows just fade as they scroll up.
+          <FadeIn
+            delay={index < 8 ? staggerDelay(index) : 0}
+            style={{ width: cardWidth }}
+          >
+            <ProductCard product={item} width={cardWidth} />
+          </FadeIn>
         )}
         columnWrapperStyle={{ gap }}
         contentContainerStyle={{

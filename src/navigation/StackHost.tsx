@@ -47,16 +47,25 @@ function StackScreen({
   const edgeSwipe = useRef(
     PanResponder.create({
       onMoveShouldSetPanResponder: (_, g) => g.dx > 8 && Math.abs(g.dy) < g.dx,
-      onPanResponderMove: (_, g) => progress.setValue(1 - Math.max(0, g.dx) / width),
+      onPanResponderMove: (_, g) =>
+        progress.setValue(1 - Math.max(0, g.dx) / width),
       onPanResponderRelease: (_, g) => {
         if (g.dx > width * 0.3 || g.vx > 0.5) {
           useNavStore.getState().pop();
         } else {
-          Animated.spring(progress, { toValue: 1, useNativeDriver: true, bounciness: 0 }).start();
+          Animated.spring(progress, {
+            toValue: 1,
+            useNativeDriver: true,
+            bounciness: 0,
+          }).start();
         }
       },
       onPanResponderTerminate: () => {
-        Animated.spring(progress, { toValue: 1, useNativeDriver: true, bounciness: 0 }).start();
+        Animated.spring(progress, {
+          toValue: 1,
+          useNativeDriver: true,
+          bounciness: 0,
+        }).start();
       },
     }),
   ).current;
@@ -64,32 +73,65 @@ function StackScreen({
   const motion = reducedMotion
     ? { opacity: progress }
     : {
+        opacity: progress.interpolate({
+          inputRange: [0, 0.35, 1],
+          outputRange: [0.4, 1, 1],
+        }),
         transform: [
-          { translateX: progress.interpolate({ inputRange: [0, 1], outputRange: [width, 0] }) },
+          {
+            translateX: progress.interpolate({
+              inputRange: [0, 1],
+              outputRange: [width, 0],
+            }),
+          },
         ],
       };
 
   return (
-    <Animated.View
-      pointerEvents={closing ? 'none' : 'auto'}
-      accessibilityElementsHidden={!isTop}
-      importantForAccessibility={isTop ? 'auto' : 'no-hide-descendants'}
-      style={[StyleSheet.absoluteFill, { backgroundColor: colors.background }, motion]}
-    >
-      {children}
-      {Platform.OS === 'ios' ? <View style={styles.edge} {...edgeSwipe.panHandlers} /> : null}
-    </Animated.View>
+    <>
+      {/* The screen underneath dims as this one slides over it, so the layers read clearly. */}
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          StyleSheet.absoluteFill,
+          {
+            backgroundColor: '#000000',
+            opacity: progress.interpolate({
+              inputRange: [0, 1],
+              outputRange: [0, 0.18],
+            }),
+          },
+        ]}
+      />
+      <Animated.View
+        pointerEvents={closing ? 'none' : 'auto'}
+        accessibilityElementsHidden={!isTop}
+        importantForAccessibility={isTop ? 'auto' : 'no-hide-descendants'}
+        style={[StyleSheet.absoluteFill, motion]}
+      >
+        {/* Colours live on a plain view: a native-driven view can re-apply stale ones. */}
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.background }]} />
+        {children}
+        {Platform.OS === 'ios' ? (
+          <View style={styles.edge} {...edgeSwipe.panHandlers} />
+        ) : null}
+      </Animated.View>
+    </>
   );
 }
 
 /** Renders pushed screens over the tabs; screens underneath stay mounted and keep their scroll. */
-export function StackHost({ renderRoute }: { renderRoute: (route: Route) => React.ReactNode }) {
-  const stack = useNavStore((s) => s.stack);
-  const topKey = [...stack].reverse().find((e) => !e.closing)?.key;
+export function StackHost({
+  renderRoute,
+}: {
+  renderRoute: (route: Route) => React.ReactNode;
+}) {
+  const stack = useNavStore(s => s.stack);
+  const topKey = [...stack].reverse().find(e => !e.closing)?.key;
 
   return (
     <>
-      {stack.map((entry) => (
+      {stack.map(entry => (
         <StackScreen key={entry.key} entry={entry} isTop={entry.key === topKey}>
           {renderRoute(entry.route)}
         </StackScreen>

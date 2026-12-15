@@ -1,6 +1,6 @@
 import { Minus, Plus } from 'lucide-react-native';
-import React from 'react';
-import { ActivityIndicator, Pressable, View } from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { ActivityIndicator, Animated, Pressable, View } from 'react-native';
 import { useNavStore } from '../../navigation/useNavStore';
 import { cartKey, useCartStore } from '../../stores/useCartStore';
 import { toast } from '../../stores/useToastStore';
@@ -8,7 +8,7 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { Product } from '../../types/platform';
 import { errorMessage } from '../../utils/errors';
 import { activeVariants } from '../../utils/product';
-import { AppText } from '../ui';
+import { AppText, Fill } from '../ui';
 
 const HEIGHT = 34;
 
@@ -28,6 +28,19 @@ export function AddButton({ product }: { product: Product }) {
     only ? s.items.find((i) => i.productId === product._id && i.sku === only.sku) : undefined,
   );
   const busy = only ? pendingKey === cartKey(product._id, only.sku) : false;
+
+  // A quick pop whenever ADD becomes a stepper or the count changes.
+  const pop = useRef(new Animated.Value(1)).current;
+  const quantity = line?.quantity ?? 0;
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    pop.setValue(0.82);
+    Animated.spring(pop, { toValue: 1, useNativeDriver: true, speed: 22, bounciness: 12 }).start();
+  }, [quantity, pop]);
 
   if (inStock.length === 0) return null;
 
@@ -51,10 +64,14 @@ export function AddButton({ product }: { product: Product }) {
   if (line && only) {
     const atMax = line.quantity >= only.stockQty;
     return (
-      <View
-        style={[frame, { flexDirection: 'row', backgroundColor: colors.primary }]}
+      <Animated.View
+        style={[
+          frame,
+          { flexDirection: 'row', transform: [{ scale: pop }] },
+        ]}
         accessibilityLabel={`${line.quantity} in bag`}
       >
+        <Fill style={{ backgroundColor: colors.primary, borderRadius: radius.sm }} />
         <Pressable
           onPress={() => void change(line.quantity - 1)}
           disabled={busy}
@@ -90,7 +107,7 @@ export function AddButton({ product }: { product: Product }) {
         >
           <Plus size={14} color={colors.primaryForeground} strokeWidth={3} />
         </Pressable>
-      </View>
+      </Animated.View>
     );
   }
 

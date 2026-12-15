@@ -35,6 +35,7 @@ import {
   AppButton,
   AppText,
   Chip,
+  Fill,
   IconButton,
   QuantityStepper,
   SectionHeader,
@@ -541,12 +542,16 @@ export function ProductDetailScreen({ product: initial }: { product: Product }) 
             left: 0,
             right: 0,
             bottom: 0,
-            backgroundColor: colors.surface,
-            borderBottomWidth: 1,
-            borderBottomColor: colors.border,
             opacity: headerOpacity,
           }}
         >
+          <Fill
+            style={{
+              backgroundColor: colors.surface,
+              borderBottomWidth: 1,
+              borderBottomColor: colors.border,
+            }}
+          />
           {/* The same soft yellow fade as the top of the photo, so the bar matches it. */}
           <Svg width={width} height={insets.top + HEADER_HEIGHT}>
             <Defs>

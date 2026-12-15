@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, DimensionValue, StyleProp, View, ViewStyle } from 'react-native';
+import { Fill } from './Fill';
 import { useTheme } from '../../theme/ThemeProvider';
 
 export function Skeleton({
@@ -34,12 +35,14 @@ export function Skeleton({
           width,
           height,
           borderRadius: round ? radius.full : radius.sm,
-          backgroundColor: tints.skeleton,
+          overflow: 'hidden',
           opacity,
         },
         style,
       ]}
-    />
+    >
+      <Fill style={{ backgroundColor: tints.skeleton }} />
+    </Animated.View>
   );
 }
 

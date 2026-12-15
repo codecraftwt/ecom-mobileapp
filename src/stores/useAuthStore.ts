@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { apiFetch, configureMobileApiAuth } from '../services/api';
 import { safeAsyncStorage } from '../services/storage';
-import { AuthUser } from '../types/platform';
+import { AuthUser, CustomerProfile } from '../types/platform';
 
 interface AuthState {
   user: AuthUser | null;
@@ -14,6 +14,12 @@ interface AuthState {
   register: (name: string, email: string, password: string, phone?: string) => Promise<void>;
   logout: () => Promise<void>;
   hasPermission: (permission: string) => boolean;
+  /** Customer-only: phone, birthday and the like. Null until loaded. */
+  profile: CustomerProfile | null;
+  loadProfile: () => Promise<void>;
+  updateProfile: (
+    changes: Partial<Pick<CustomerProfile, 'name' | 'phone' | 'dateOfBirth' | 'gender'>>,
+  ) => Promise<void>;
 }
 
 export const useAuthStore = create<AuthState>()(
@@ -23,6 +29,7 @@ export const useAuthStore = create<AuthState>()(
       accessToken: null,
       refreshToken: null,
       hasHydrated: false,
+      profile: null,
 
       setHasHydrated: (hydrated) => set({ hasHydrated: hydrated }),
 
@@ -40,6 +47,7 @@ export const useAuthStore = create<AuthState>()(
           accessToken: res.data.accessToken,
           refreshToken: res.data.refreshToken,
           user: res.data.user,
+          profile: null,
         });
       },
 
@@ -57,6 +65,7 @@ export const useAuthStore = create<AuthState>()(
           accessToken: res.data.accessToken,
           refreshToken: res.data.refreshToken,
           user: res.data.user,
+          profile: null,
         });
       },
 
@@ -71,8 +80,27 @@ export const useAuthStore = create<AuthState>()(
         } catch {
           // clear local session even if server is unreachable
         } finally {
-          set({ accessToken: null, refreshToken: null, user: null });
+          set({ accessToken: null, refreshToken: null, user: null, profile: null });
         }
+      },
+
+      loadProfile: async () => {
+        const res = await apiFetch<{ success: boolean; data: CustomerProfile }>(
+          '/storefront/profile',
+        );
+        set({ profile: res.data });
+      },
+
+      updateProfile: async (changes) => {
+        const res = await apiFetch<{ success: boolean; data: CustomerProfile }>(
+          '/storefront/profile',
+          { method: 'PATCH', body: JSON.stringify(changes) },
+        );
+        const user = get().user;
+        set({
+          profile: res.data,
+          user: user ? { ...user, name: res.data.name } : user,
+        });
       },
 
       hasPermission: (permission) => {
@@ -87,6 +115,7 @@ export const useAuthStore = create<AuthState>()(
         user: state.user,
         accessToken: state.accessToken,
         refreshToken: state.refreshToken,
+        profile: state.profile,
       }),
       onRehydrateStorage: () => (state) => {
         state?.setHasHydrated(true);
@@ -103,5 +132,10 @@ configureMobileApiAuth({
   onTokensRefreshed: (accessToken, refreshToken) =>
     useAuthStore.setState({ accessToken, refreshToken }),
   onAuthFailure: () =>
-    useAuthStore.setState({ accessToken: null, refreshToken: null, user: null }),
+    useAuthStore.setState({
+      accessToken: null,
+      refreshToken: null,
+      user: null,
+      profile: null,
+    }),
 });

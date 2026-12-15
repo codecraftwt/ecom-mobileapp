@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../theme/ThemeProvider';
 import { AppButton } from './AppButton';
 import { AppText } from './AppText';
+import { Fill } from './Fill';
 import { IconButton } from './IconButton';
 
 /** Bottom sheet that slides over a dimmed screen. */
@@ -62,8 +63,9 @@ export function Sheet({
     >
       <KeyboardAvoidingView behavior="padding" style={styles.container}>
         <Animated.View
-          style={[StyleSheet.absoluteFill, { backgroundColor: tints.scrim, opacity: progress }]}
+          style={[StyleSheet.absoluteFill, { opacity: progress }]}
         >
+          <Fill style={{ backgroundColor: tints.scrim }} />
           <Pressable
             style={styles.flex}
             onPress={onClose}
@@ -76,9 +78,6 @@ export function Sheet({
           accessibilityViewIsModal
           style={{
             maxHeight: height * 0.86,
-            backgroundColor: colors.surface,
-            borderTopLeftRadius: radius.lg + 8,
-            borderTopRightRadius: radius.lg + 8,
             paddingBottom: insets.bottom + (footer ? 0 : spacing.md),
             transform: [
               {
@@ -90,6 +89,13 @@ export function Sheet({
             ],
           }}
         >
+          <Fill
+            style={{
+              backgroundColor: colors.surface,
+              borderTopLeftRadius: radius.lg + 8,
+              borderTopRightRadius: radius.lg + 8,
+            }}
+          />
           <View
             style={{
               flexDirection: 'row',

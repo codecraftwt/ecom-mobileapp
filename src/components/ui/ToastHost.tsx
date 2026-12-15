@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useToastStore } from '../../stores/useToastStore';
 import { useTheme } from '../../theme/ThemeProvider';
 import { AppText } from './AppText';
+import { Fill } from './Fill';
 
 const ICONS = { success: CircleCheck, error: CircleAlert, info: Info };
 
@@ -52,16 +53,22 @@ export function ToastHost() {
           gap: spacing.md,
           paddingHorizontal: spacing.lg,
           minHeight: 52,
-          borderRadius: radius.md,
-          backgroundColor: current.tone === 'error' ? colors.error : colors.secondary,
           opacity: progress,
           transform: [
             { translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [24, 0] }) },
           ],
         },
-        shadows.md,
       ]}
     >
+      <Fill
+        style={[
+          {
+            borderRadius: radius.md,
+            backgroundColor: current.tone === 'error' ? colors.error : colors.secondary,
+          },
+          shadows.md,
+        ]}
+      />
       <Icon size={20} color={fg} />
       <AppText
         variant="bodySm"

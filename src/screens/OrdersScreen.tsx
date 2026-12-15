@@ -1,4 +1,9 @@
-import { ChevronRight, ClipboardList, MapPin, Truck } from 'lucide-react-native';
+import {
+  ChevronRight,
+  ClipboardList,
+  MapPin,
+  Truck,
+} from 'lucide-react-native';
 import React, { useCallback, useEffect, useState } from 'react';
 import { FlatList, ScrollView, View } from 'react-native';
 import { ProductImage } from '../components/commerce';
@@ -11,9 +16,11 @@ import {
   Chip,
   EmptyState,
   ErrorState,
+  FadeIn,
   PressableScale,
   Sheet,
   SkeletonList,
+  staggerDelay,
   useRefresh,
 } from '../components/ui';
 import { apiFetch } from '../services/api';
@@ -67,7 +74,9 @@ export function OrdersScreen() {
 
   const [statusFilter, setStatusFilter] = useState('');
   const [orders, setOrders] = useState<Order[]>([]);
-  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>(
+    'loading',
+  );
 
   // Kept after the sheet closes so its contents do not vanish mid-animation.
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
@@ -80,9 +89,10 @@ export function OrdersScreen() {
     try {
       const params = new URLSearchParams();
       if (statusFilter) params.set('status', statusFilter);
-      const res = await apiFetch<{ success: boolean; data: { items: Order[] } }>(
-        `/orders?${params.toString()}`,
-      );
+      const res = await apiFetch<{
+        success: boolean;
+        data: { items: Order[] };
+      }>(`/orders?${params.toString()}`);
       setOrders(res.data.items);
       setStatus('ready');
     } catch {
@@ -113,10 +123,12 @@ export function OrdersScreen() {
         },
       );
       setSelectedOrder(res.data);
-      setOrders((prev) => prev.map((o) => (o._id === res.data._id ? res.data : o)));
+      setOrders(prev => prev.map(o => (o._id === res.data._id ? res.data : o)));
       setSheetOpen(false);
       toast.success(
-        `${res.data.orderNumber} is now ${STATUS_BADGE[nextStatus].label.toLowerCase()}`,
+        `${res.data.orderNumber} is now ${STATUS_BADGE[
+          nextStatus
+        ].label.toLowerCase()}`,
       );
     } catch (err) {
       setError(errorMessage(err));
@@ -155,7 +167,7 @@ export function OrdersScreen() {
     body = (
       <FlatList
         data={orders}
-        keyExtractor={(item) => item._id}
+        keyExtractor={item => item._id}
         refreshControl={refreshControl}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{
@@ -170,36 +182,56 @@ export function OrdersScreen() {
             message="Orders with this status will appear here."
           />
         }
-        renderItem={({ item }) => (
-          <PressableScale
-            onPress={() => openOrder(item)}
-            accessibilityLabel={`Order ${item.orderNumber}, ${STATUS_BADGE[item.status].label}`}
-            style={{
-              backgroundColor: colors.surface,
-              borderRadius: radius.lg,
-              padding: spacing.lg,
-              gap: spacing.sm,
-            }}
-          >
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-              <AppText variant="h3">{item.orderNumber}</AppText>
-              <AppBadge {...STATUS_BADGE[item.status]} />
-            </View>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-              <View style={{ flex: 1 }}>
-                <AppText numberOfLines={1}>
-                  {item.customer?.name || item.shippingAddress.name}
-                </AppText>
-                <AppText variant="caption" tone="muted">
-                  {[plural(item.items.length, 'item'), formatDateTime(item.createdAt)]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </AppText>
+        renderItem={({ item, index }) => (
+          <FadeIn delay={index < 6 ? staggerDelay(index) : 0}>
+            <PressableScale
+              onPress={() => openOrder(item)}
+              accessibilityLabel={`Order ${item.orderNumber}, ${
+                STATUS_BADGE[item.status].label
+              }`}
+              style={{
+                backgroundColor: colors.surface,
+                borderRadius: radius.lg,
+                padding: spacing.lg,
+                gap: spacing.sm,
+              }}
+            >
+              <View
+                style={{
+                  flexDirection: 'row',
+                  justifyContent: 'space-between',
+                }}
+              >
+                <AppText variant="h3">{item.orderNumber}</AppText>
+                <AppBadge {...STATUS_BADGE[item.status]} />
               </View>
-              <AppText variant="h3">{formatMoney(item.pricing.grandTotal, store)}</AppText>
-              <ChevronRight size={18} color={colors.textMuted} />
-            </View>
-          </PressableScale>
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: spacing.sm,
+                }}
+              >
+                <View style={{ flex: 1 }}>
+                  <AppText numberOfLines={1}>
+                    {item.customer?.name || item.shippingAddress.name}
+                  </AppText>
+                  <AppText variant="caption" tone="muted">
+                    {[
+                      plural(item.items.length, 'item'),
+                      formatDateTime(item.createdAt),
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </AppText>
+                </View>
+                <AppText variant="h3">
+                  {formatMoney(item.pricing.grandTotal, store)}
+                </AppText>
+                <ChevronRight size={18} color={colors.textMuted} />
+              </View>
+            </PressableScale>
+          </FadeIn>
         )}
       />
     );
@@ -213,7 +245,7 @@ export function OrdersScreen() {
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={{ padding: spacing.lg, gap: spacing.sm }}
         >
-          {STATUS_FILTERS.map((f) => (
+          {STATUS_FILTERS.map(f => (
             <Chip
               key={f.label}
               label={f.label}
@@ -238,7 +270,9 @@ export function OrdersScreen() {
               <View style={{ flex: 1 }}>
                 <AppText weight="600">{to.name}</AppText>
                 <AppText variant="bodySm" tone="muted">
-                  {[to.line1, to.line2, to.city, to.state].filter(Boolean).join(', ')}{' '}
+                  {[to.line1, to.line2, to.city, to.state]
+                    .filter(Boolean)
+                    .join(', ')}{' '}
                   {to.postalCode}
                 </AppText>
                 {to.phone ? (
@@ -250,10 +284,14 @@ export function OrdersScreen() {
             </View>
 
             <View style={{ gap: spacing.md }}>
-              {selectedOrder.items.map((it) => (
+              {selectedOrder.items.map(it => (
                 <View
                   key={it.sku}
-                  style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: spacing.md,
+                  }}
                 >
                   <ProductImage
                     uri={it.imageUrl}
@@ -267,7 +305,9 @@ export function OrdersScreen() {
                       {it.sku} · Qty {it.quantity}
                     </AppText>
                   </View>
-                  <AppText weight="600">{formatMoney(it.subtotal, store)}</AppText>
+                  <AppText weight="600">
+                    {formatMoney(it.subtotal, store)}
+                  </AppText>
                 </View>
               ))}
               <View
@@ -297,7 +337,11 @@ export function OrdersScreen() {
                   containerStyle={{ marginBottom: 0 }}
                 />
                 {error ? (
-                  <AppText variant="bodySm" tone="error" accessibilityLiveRegion="polite">
+                  <AppText
+                    variant="bodySm"
+                    tone="error"
+                    accessibilityLiveRegion="polite"
+                  >
                     {error}
                   </AppText>
                 ) : null}
@@ -307,7 +351,13 @@ export function OrdersScreen() {
                     label={STATUS_ACTION[next]}
                     loading={updatingTo === next}
                     disabled={updatingTo !== null && updatingTo !== next}
-                    variant={next === 'cancelled' ? 'danger' : i === 0 ? 'primary' : 'outline'}
+                    variant={
+                      next === 'cancelled'
+                        ? 'danger'
+                        : i === 0
+                        ? 'primary'
+                        : 'outline'
+                    }
                     onPress={() => void updateStatus(next)}
                     fullWidth
                   />

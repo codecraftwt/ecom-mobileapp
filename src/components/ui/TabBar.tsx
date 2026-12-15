@@ -4,6 +4,7 @@ import { Animated, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../theme/ThemeProvider';
 import { AppText } from './AppText';
+import { Fill } from './Fill';
 import { CountBadge } from './CountBadge';
 
 export interface TabItem<T extends string> {
@@ -41,31 +42,65 @@ function Tab({
       accessibilityRole="tab"
       accessibilityLabel={badge > 0 ? `${label}, ${badge}` : label}
       accessibilityState={{ selected: active }}
-      style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3 }}
+      style={{
+        flex: 1,
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 3,
+      }}
     >
-      <View style={{ width: 52, height: 30, alignItems: 'center', justifyContent: 'center' }}>
+      <View
+        style={{
+          width: 52,
+          height: 30,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
         {/* The brand yellow marks where you are; the icon stays ink. */}
         <Animated.View
           style={{
             position: 'absolute',
             width: 52,
             height: 30,
-            borderRadius: radius.full,
-            backgroundColor: colors.accent,
             opacity: progress,
             transform: [
-              { scale: progress.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) },
+              {
+                scale: progress.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [0.6, 1],
+                }),
+              },
             ],
           }}
-        />
-        <View>
+        >
+          <Fill style={{ borderRadius: radius.full, backgroundColor: colors.accent }} />
+        </Animated.View>
+        <Animated.View
+          style={{
+            transform: [
+              {
+                scale: progress.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [1, 1.08],
+                }),
+              },
+              {
+                translateY: progress.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [0, -1],
+                }),
+              },
+            ],
+          }}
+        >
           <Icon
             size={21}
             color={active ? '#1A1A1A' : colors.textMuted}
             strokeWidth={active ? 2.2 : 1.8}
           />
           <CountBadge count={badge} />
-        </View>
+        </Animated.View>
       </View>
       <AppText
         maxFontSizeMultiplier={1.1}
@@ -104,7 +139,7 @@ export function TabBar<T extends string>({
         flexDirection: 'row',
       }}
     >
-      {items.map((item) => (
+      {items.map(item => (
         <Tab
           key={item.key}
           item={item}

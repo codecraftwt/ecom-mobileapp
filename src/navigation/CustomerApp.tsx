@@ -1,13 +1,21 @@
-import { Heart, House, LayoutGrid, ShoppingBag, User } from 'lucide-react-native';
-import React, { useEffect, useState } from 'react';
-import { BackHandler, StatusBar, View } from 'react-native';
+import {
+  Heart,
+  House,
+  LayoutGrid,
+  ShoppingBag,
+  User,
+} from 'lucide-react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Animated, BackHandler, Easing, StatusBar, View } from 'react-native';
 import { CartBar } from '../components/commerce';
 import { TabBar } from '../components/ui';
+import { useReducedMotion } from '../hooks/useReducedMotion';
 import { AccountScreen } from '../screens/customer/AccountScreen';
 import { AddressesScreen } from '../screens/customer/AddressesScreen';
 import { AddressFormScreen } from '../screens/customer/AddressFormScreen';
 import { CartScreen } from '../screens/customer/CartScreen';
 import { ChangePasswordScreen } from '../screens/customer/ChangePasswordScreen';
+import { EditProfileScreen } from '../screens/customer/EditProfileScreen';
 import { CheckoutScreen } from '../screens/customer/CheckoutScreen';
 import { HomeScreen } from '../screens/customer/HomeScreen';
 import { ListingScreen } from '../screens/customer/ListingScreen';
@@ -69,21 +77,68 @@ function renderRoute(route: Route): React.ReactNode {
       return <NotificationsScreen />;
     case 'changePassword':
       return <ChangePasswordScreen />;
+    case 'editProfile':
+      return <EditProfileScreen />;
   }
+}
+
+/** A tab's screen: hidden while another tab shows, then fades up softly when picked. */
+function TabPane({
+  active,
+  children,
+}: {
+  active: boolean;
+  children: React.ReactNode;
+}) {
+  const reduced = useReducedMotion();
+  const shown = useRef(new Animated.Value(active ? 1 : 0)).current;
+
+  useEffect(() => {
+    if (!active) {
+      shown.setValue(0);
+      return;
+    }
+    Animated.timing(shown, {
+      toValue: 1,
+      duration: reduced ? 0 : 240,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+  }, [active, reduced, shown]);
+
+  return (
+    <Animated.View
+      style={{
+        flex: 1,
+        display: active ? 'flex' : 'none',
+        opacity: shown,
+        transform: [
+          {
+            translateY: shown.interpolate({
+              inputRange: [0, 1],
+              outputRange: [10, 0],
+            }),
+          },
+        ],
+      }}
+    >
+      {children}
+    </Animated.View>
+  );
 }
 
 export function CustomerApp() {
   const { mode } = useTheme();
-  const tab = useNavStore((s) => s.tab);
-  const openTab = useNavStore((s) => s.openTab);
-  const covered = useNavStore((s) => s.stack.some((e) => !e.closing));
+  const tab = useNavStore(s => s.tab);
+  const openTab = useNavStore(s => s.openTab);
+  const covered = useNavStore(s => s.stack.some(e => !e.closing));
   const cartCount = useCartStore(selectCartCount);
-  const wishlistCount = useShopper((s) => s.wishlist.length);
+  const wishlistCount = useShopper(s => s.wishlist.length);
   // Tabs mount on first visit and then stay, so each keeps its scroll position.
   const [visited, setVisited] = useState<CustomerTab[]>([tab]);
 
   useEffect(() => {
-    setVisited((prev) => (prev.includes(tab) ? prev : [...prev, tab]));
+    setVisited(prev => (prev.includes(tab) ? prev : [...prev, tab]));
   }, [tab]);
 
   useEffect(() => {
@@ -111,14 +166,16 @@ export function CustomerApp() {
       >
         <View style={{ flex: 1 }}>
           {(Object.keys(TAB_SCREENS) as CustomerTab[])
-            .filter((key) => key === tab || visited.includes(key))
-            .map((key) => (
-              <View key={key} style={{ flex: 1, display: key === tab ? 'flex' : 'none' }}>
+            .filter(key => key === tab || visited.includes(key))
+            .map(key => (
+              <TabPane key={key} active={key === tab}>
                 {TAB_SCREENS[key]}
-              </View>
+              </TabPane>
             ))}
           {/* Shopping tabs keep the bag one tap away. */}
-          {tab === 'home' || tab === 'shop' || tab === 'wishlist' ? <CartBar /> : null}
+          {tab === 'home' || tab === 'shop' || tab === 'wishlist' ? (
+            <CartBar />
+          ) : null}
         </View>
         <TabBar
           active={tab}
@@ -126,7 +183,12 @@ export function CustomerApp() {
           items={[
             { key: 'home', label: 'Home', icon: House },
             { key: 'shop', label: 'Shop', icon: LayoutGrid },
-            { key: 'wishlist', label: 'Wishlist', icon: Heart, badge: wishlistCount },
+            {
+              key: 'wishlist',
+              label: 'Wishlist',
+              icon: Heart,
+              badge: wishlistCount,
+            },
             { key: 'bag', label: 'Bag', icon: ShoppingBag, badge: cartCount },
             { key: 'account', label: 'Account', icon: User },
           ]}

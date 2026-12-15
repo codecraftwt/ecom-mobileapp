@@ -2,7 +2,7 @@ import { Check } from 'lucide-react-native';
 import React, { useEffect, useRef } from 'react';
 import { Animated, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AppButton, AppCard, AppScreen, AppText } from '../../components/ui';
+import { AppButton, AppCard, AppScreen, AppText, Fill } from '../../components/ui';
 import { useNavStore } from '../../navigation/useNavStore';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Order } from '../../types/platform';
@@ -64,25 +64,24 @@ export function OrderSuccessScreen({ order }: { order: Order }) {
               position: 'absolute',
               width: 128,
               height: 128,
-              borderRadius: radius.full,
-              backgroundColor: tints.successSoft,
               opacity: ring,
               transform: [
                 { scale: ring.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) },
               ],
             }}
-          />
+          >
+            <Fill style={{ borderRadius: radius.full, backgroundColor: tints.successSoft }} />
+          </Animated.View>
           <Animated.View
             style={{
               width: 84,
               height: 84,
-              borderRadius: radius.full,
-              backgroundColor: colors.success,
               alignItems: 'center',
               justifyContent: 'center',
               transform: [{ scale: tick }],
             }}
           >
+            <Fill style={{ borderRadius: radius.full, backgroundColor: colors.success }} />
             <Check size={42} color={colors.surface} strokeWidth={2.6} />
           </Animated.View>
         </View>

@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { Animated } from 'react-native';
 import { useTheme } from '../../theme/ThemeProvider';
 import { AppText } from './AppText';
+import { Fill } from './Fill';
 
 /** Counter pinned to an icon's corner. Pops when the number changes. */
 export function CountBadge({ count }: { count: number }) {
@@ -25,15 +26,19 @@ export function CountBadge({ count }: { count: number }) {
         minWidth: 18,
         height: 18,
         paddingHorizontal: 4,
-        borderRadius: radius.full,
-        backgroundColor: colors.accent,
-        borderWidth: 1.5,
-        borderColor: colors.surface,
         alignItems: 'center',
         justifyContent: 'center',
         transform: [{ scale }],
       }}
     >
+      <Fill
+        style={{
+          borderRadius: radius.full,
+          backgroundColor: colors.accent,
+          borderWidth: 1.5,
+          borderColor: colors.surface,
+        }}
+      />
       <AppText
         weight="700"
         maxFontSizeMultiplier={1}
