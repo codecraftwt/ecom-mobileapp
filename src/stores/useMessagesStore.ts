@@ -4,6 +4,8 @@ import { useAuthStore } from './useAuthStore';
 
 export interface StoreMessage {
   _id: string;
+  type: string;
+  data?: { ticketId?: string; orderId?: string };
   title: string;
   body: string;
   isRead: boolean;

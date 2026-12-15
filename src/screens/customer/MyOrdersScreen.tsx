@@ -1,6 +1,6 @@
 import { ChevronRight, Package } from 'lucide-react-native';
-import React, { useEffect, useState } from 'react';
-import { FlatList, View } from 'react-native';
+import React, { useCallback, useMemo, useState } from 'react';
+import { FlatList, Platform, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ProductImage } from '../../components/commerce';
 import {
@@ -12,6 +12,7 @@ import {
   ErrorState,
   FadeIn,
   IconTile,
+  ListFooter,
   PressableScale,
   ScreenHeader,
   SkeletonList,
@@ -19,16 +20,23 @@ import {
   useRefresh,
 } from '../../components/ui';
 import { useNavStore } from '../../navigation/useNavStore';
-import { useOrdersStore } from '../../stores/useOrdersStore';
+import { usePagedList } from '../../hooks/usePagedList';
+import {
+  fetchOrdersPage,
+  OrderCounts,
+  OrderFilter,
+  useOrdersStore,
+} from '../../stores/useOrdersStore';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Order } from '../../types/platform';
 import { formatDate, formatMoney, plural } from '../../utils/format';
-import { isClosed, ORDER_STATUS } from '../../utils/orderStatus';
+import { ORDER_STATUS } from '../../utils/orderStatus';
 
 const MAX_THUMBS = 4;
 
-type Filter = 'all' | 'open' | 'closed';
-const FILTERS: Array<{ value: Filter; label: string }> = [
+const PAGE_SIZE = 15;
+
+const FILTERS: Array<{ value: OrderFilter; label: string }> = [
   { value: 'all', label: 'All' },
   { value: 'open', label: 'In progress' },
   { value: 'closed', label: 'Past orders' },
@@ -136,28 +144,52 @@ export function MyOrdersScreen() {
   const insets = useSafeAreaInsets();
   const pop = useNavStore(s => s.pop);
   const openTab = useNavStore(s => s.openTab);
-  const { orders, status, load } = useOrdersStore();
-  const [filter, setFilter] = useState<Filter>('all');
-  const refreshControl = useRefresh(load);
+  const counts = useOrdersStore(s => s.counts);
+  const recent = useOrdersStore(s => s.orders);
+  const [filter, setFilter] = useState<OrderFilter>('all');
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  // Pages through the full history; the filter runs on the server.
+  const list = usePagedList<Order, OrderCounts>(filter, async page => {
+    const res = await fetchOrdersPage(page, filter, PAGE_SIZE);
+    return {
+      items: res.items,
+      hasMore: res.pagination.hasMore,
+      total: res.pagination.total,
+      extra: res.counts,
+    };
+  });
+  const refresh = list.refresh;
+  const refreshControl = useRefresh(async () => {
+    await Promise.all([refresh(), useOrdersStore.getState().load()]);
+  });
 
-  const visible = orders.filter(
-    o => filter === 'all' || isClosed(o.status) === (filter === 'closed'),
+  // An order changed elsewhere (cancelled, paid) shows its fresh state here too.
+  const fresh = useMemo(() => new Map(recent.map(o => [o._id, o])), [recent]);
+  const visible = useMemo(
+    () => list.items.map(o => fresh.get(o._id) ?? o),
+    [list.items, fresh],
+  );
+  const shownCounts = list.extra ?? counts;
+
+  const renderItem = useCallback(
+    ({ item, index }: { item: Order; index: number }) => (
+      <FadeIn delay={index < 6 ? staggerDelay(index) : 0}>
+        <OrderCard order={item} />
+      </FadeIn>
+    ),
+    [],
   );
 
   let body: React.ReactNode;
-  if (status === 'error') {
-    body = <ErrorState onRetry={() => void load()} />;
-  } else if (status !== 'ready') {
+  if (list.status === 'error') {
+    body = <ErrorState onRetry={() => void refresh()} />;
+  } else if (list.status !== 'ready') {
     body = (
       <View style={{ padding: spacing.lg }}>
         <SkeletonList />
       </View>
     );
-  } else if (orders.length === 0) {
+  } else if (filter === 'all' && visible.length === 0) {
     body = (
       <EmptyState
         icon={Package}
@@ -172,11 +204,13 @@ export function MyOrdersScreen() {
       <FlatList
         data={visible}
         keyExtractor={item => item._id}
-        renderItem={({ item, index }) => (
-          <FadeIn delay={index < 6 ? staggerDelay(index) : 0}>
-            <OrderCard order={item} />
-          </FadeIn>
-        )}
+        renderItem={renderItem}
+        onEndReached={list.loadMore}
+        onEndReachedThreshold={0.6}
+        initialNumToRender={5}
+        maxToRenderPerBatch={5}
+        windowSize={7}
+        removeClippedSubviews={Platform.OS === 'android'}
         refreshControl={refreshControl}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{
@@ -184,17 +218,12 @@ export function MyOrdersScreen() {
           paddingBottom: insets.bottom + spacing.lg,
           gap: spacing.md,
         }}
-        ListHeaderComponent={
-          <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-            {FILTERS.map(f => (
-              <Chip
-                key={f.value}
-                label={f.label}
-                selected={filter === f.value}
-                onPress={() => setFilter(f.value)}
-              />
-            ))}
-          </View>
+        ListFooterComponent={
+          <ListFooter
+            loading={list.loadingMore}
+            failed={list.moreFailed}
+            onRetry={list.loadMore}
+          />
         }
         ListEmptyComponent={
           <EmptyState
@@ -214,7 +243,24 @@ export function MyOrdersScreen() {
   return (
     <AppScreen
       padded={false}
-      header={<ScreenHeader tinted title="Your orders" onBack={pop} />}
+      header={
+        <ScreenHeader tinted title="Your orders" onBack={pop}>
+          <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+            {FILTERS.map(f => (
+              <Chip
+                key={f.value}
+                label={
+                  shownCounts[f.value] > 0
+                    ? `${f.label} · ${shownCounts[f.value]}`
+                    : f.label
+                }
+                selected={filter === f.value}
+                onPress={() => setFilter(f.value)}
+              />
+            ))}
+          </View>
+        </ScreenHeader>
+      }
     >
       {body}
     </AppScreen>

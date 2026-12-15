@@ -153,9 +153,16 @@ export function NotificationsScreen() {
       );
     }
     return messages.map(message => (
-      <View
+      <Pressable
         key={message._id}
-        style={{
+        disabled={!message.data?.ticketId}
+        onPress={() =>
+          message.data?.ticketId &&
+          push({ name: 'supportTicket', ticketId: message.data.ticketId })
+        }
+        accessibilityRole={message.data?.ticketId ? 'button' : undefined}
+        style={({ pressed }) => ({
+          opacity: pressed ? 0.7 : 1,
           gap: 2,
           padding: spacing.lg,
           borderRadius: radius.lg,
@@ -168,14 +175,14 @@ export function NotificationsScreen() {
             : mode === 'dark'
             ? colors.border
             : 'rgba(0,0,0,0.06)',
-        }}
+        })}
       >
         <AppText weight="600">{message.title}</AppText>
         <AppText variant="bodySm">{message.body}</AppText>
         <AppText variant="caption" tone="muted">
           {formatDateTime(message.createdAt)}
         </AppText>
-      </View>
+      </Pressable>
     ));
   }
 

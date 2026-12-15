@@ -3,7 +3,10 @@ import React, { useEffect, useState } from 'react';
 import { ProductGrid, Suggestions } from '../../components/commerce';
 import { AppScreen, EmptyState, ScreenHeader } from '../../components/ui';
 import { useNavStore } from '../../navigation/useNavStore';
-import { fetchProduct, useCatalogStore } from '../../stores/useCatalogStore';
+import {
+  fetchProductsByIds,
+  useCatalogStore,
+} from '../../stores/useCatalogStore';
 import { useShopper } from '../../stores/useShopperStore';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Product } from '../../types/platform';
@@ -11,36 +14,42 @@ import { plural } from '../../utils/format';
 
 export function WishlistScreen() {
   const { spacing } = useTheme();
-  const openTab = useNavStore((s) => s.openTab);
-  const wishlist = useShopper((s) => s.wishlist);
-  const catalog = useCatalogStore((s) => s.products);
-  const loadCatalog = useCatalogStore((s) => s.load);
+  const openTab = useNavStore(s => s.openTab);
+  const wishlist = useShopper(s => s.wishlist);
+  const catalog = useCatalogStore(s => s.products);
+  const loadCatalog = useCatalogStore(s => s.load);
   const [fetched, setFetched] = useState<Record<string, Product>>({});
 
-  // The catalogue call returns only the newest products; look older favourites up one by one.
+  // The catalogue call returns only the newest products; older favourites come in one request.
   const missing = wishlist
-    .filter((p) => !fetched[p._id] && !catalog.some((c) => c._id === p._id))
-    .map((p) => p._id)
+    .filter(p => !fetched[p._id] && !catalog.some(c => c._id === p._id))
+    .map(p => p._id)
     .join(',');
 
   useEffect(() => {
     if (!missing) return undefined;
     let active = true;
-    missing.split(',').forEach((id) => {
-      fetchProduct(id)
-        .then((product) => {
-          if (active) setFetched((prev) => ({ ...prev, [id]: product }));
-        })
-        // Withdrawn products keep their saved card; opening one explains it is gone.
-        .catch(() => {});
-    });
+    fetchProductsByIds(missing.split(','))
+      .then(found => {
+        if (!active) return;
+        setFetched(prev => {
+          const next = { ...prev };
+          found.forEach(product => {
+            next[product._id] = product;
+          });
+          return next;
+        });
+      })
+      // Withdrawn products keep their saved card; opening one explains it is gone.
+      .catch(() => {});
     return () => {
       active = false;
     };
   }, [missing]);
 
   const products = wishlist.map(
-    (saved) => catalog.find((c) => c._id === saved._id) ?? fetched[saved._id] ?? saved,
+    saved =>
+      catalog.find(c => c._id === saved._id) ?? fetched[saved._id] ?? saved,
   );
 
   return (
@@ -50,7 +59,9 @@ export function WishlistScreen() {
       header={
         <ScreenHeader
           title="Wishlist"
-          subtitle={products.length > 0 ? plural(products.length, 'item') : undefined}
+          subtitle={
+            products.length > 0 ? plural(products.length, 'item') : undefined
+          }
         />
       }
       contentContainerStyle={{ gap: spacing.md, paddingBottom: 88 }}
@@ -68,7 +79,7 @@ export function WishlistScreen() {
       )}
       <Suggestions
         title={products.length > 0 ? 'You might also like' : 'Start with these'}
-        excludeIds={wishlist.map((p) => p._id)}
+        excludeIds={wishlist.map(p => p._id)}
       />
     </AppScreen>
   );

@@ -11,14 +11,15 @@ import {
   SearchX,
   SlidersHorizontal,
 } from 'lucide-react-native';
-import React, {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
-import { FlatList, Pressable, ScrollView, Switch, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  FlatList,
+  Platform,
+  Pressable,
+  ScrollView,
+  Switch,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   ProductCard,
@@ -38,27 +39,34 @@ import {
   FadeIn,
   GradientView,
   IconButton,
+  ListFooter,
   ScreenHeader,
   Sheet,
   staggerDelay,
   useRefresh,
 } from '../../components/ui';
 import { useNavStore } from '../../navigation/useNavStore';
-import { fetchProducts, useCatalogStore } from '../../stores/useCatalogStore';
+import { usePagedList } from '../../hooks/usePagedList';
+import {
+  CatalogStats,
+  fetchProductPage,
+  useCatalogStore,
+} from '../../stores/useCatalogStore';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Product } from '../../types/platform';
 import { formatMoney, plural } from '../../utils/format';
 import {
-  applyFilters,
+  bucketsFromEdges,
   countFilters,
   galleryImages,
   NO_FILTERS,
   PriceBucket,
-  priceBuckets,
   ProductFilters,
   SortKey,
-  summarize,
 } from '../../utils/product';
+
+/** Products per request; a little over two screens of cards. */
+const PAGE_SIZE = 20;
 
 const SORTS: Array<{ key: SortKey; label: string }> = [
   { key: 'newest', label: 'Newest first' },
@@ -208,10 +216,6 @@ export function ListingScreen({
   const { columns, gap, cardWidth } = useProductGrid();
 
   const [category, setCategory] = useState(categoryId);
-  const [products, setProducts] = useState<Product[]>([]);
-  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>(
-    'loading',
-  );
   const [sort, setSort] = useState<SortKey>('newest');
   const [filters, setFilters] = useState<ProductFilters>({
     ...NO_FILTERS,
@@ -219,37 +223,69 @@ export function ListingScreen({
   });
   const [draft, setDraft] = useState<ProductFilters>(filters);
   const [sheet, setSheet] = useState<'sort' | 'filter' | null>(null);
-  const request = useRef(0);
 
-  const load = useCallback(async () => {
-    request.current += 1;
-    const id = request.current;
-    try {
-      const items = await fetchProducts({ q, categoryId: category });
-      // A slower answer for a category the shopper already left is dropped.
-      if (id !== request.current) return;
-      setProducts(items);
-      setStatus('ready');
-    } catch {
-      if (id === request.current) setStatus('error');
-    }
-  }, [q, category]);
+  const serverQuery = (f: ProductFilters) => ({
+    q,
+    categoryId: category || undefined,
+    minPrice: f.minPrice,
+    maxPrice: f.maxPrice,
+    minDiscount: f.minDiscount || undefined,
+    inStock: f.inStockOnly || undefined,
+  });
 
+  // Sorting and filtering run on the server, so they cover every product, not just those loaded.
+  const listKey = JSON.stringify({ ...serverQuery(filters), sort });
+  const list = usePagedList<Product, CatalogStats>(listKey, async page => {
+    const res = await fetchProductPage({
+      ...serverQuery(filters),
+      sort,
+      page,
+      limit: PAGE_SIZE,
+      stats: page === 1,
+    });
+    return {
+      items: res.items,
+      hasMore: res.pagination.hasMore,
+      total: res.pagination.total,
+      extra: res.stats,
+    };
+  });
+  const visible = list.items;
+  const status = list.status;
+
+  // Price bands and deals describe the whole category or search, whatever the filters.
+  const [stats, setStats] = useState<CatalogStats | undefined>(undefined);
   useEffect(() => {
-    setStatus('loading');
-    void load();
-  }, [load]);
+    if (list.extra) setStats(list.extra);
+  }, [list.extra]);
+  const baseKey = `${q ?? ''}|${category}`;
+  useEffect(() => setStats(undefined), [baseKey]);
 
-  const refreshControl = useRefresh(load);
-  const buckets = useMemo(() => priceBuckets(products), [products]);
-  const visible = useMemo(
-    () => applyFilters(products, filters, sort),
-    [products, filters, sort],
+  const refreshControl = useRefresh(list.refresh);
+  const buckets = useMemo(
+    () => bucketsFromEdges(stats?.priceEdges ?? []),
+    [stats],
   );
-  const draftCount = useMemo(
-    () => applyFilters(products, draft, 'newest').length,
-    [products, draft],
-  );
+
+  // The filter sheet's "Show N items" asks the server how many match, after a short pause.
+  const [draftCount, setDraftCount] = useState<number | null>(null);
+  const draftKey = JSON.stringify(serverQuery(draft));
+  useEffect(() => {
+    if (sheet !== 'filter') return undefined;
+    setDraftCount(null);
+    let stale = false;
+    const timer = setTimeout(() => {
+      fetchProductPage({ ...serverQuery(draft), limit: 1 })
+        .then(res => !stale && setDraftCount(res.pagination.total))
+        .catch(() => undefined);
+    }, 250);
+    return () => {
+      stale = true;
+      clearTimeout(timer);
+    };
+    // serverQuery is rebuilt each render; draftKey captures everything it reads.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draftKey, sheet]);
   const activeFilters = countFilters(filters);
 
   const bucketLabel = ({ min, max }: PriceBucket) => {
@@ -259,9 +295,21 @@ export function ListingScreen({
   };
 
   function retry() {
-    setStatus('loading');
-    void load();
+    void list.refresh();
   }
+
+  const renderItem = useCallback(
+    ({ item, index }: { item: Product; index: number }) => (
+      // The first screenful cascades in; later rows just fade as they scroll up.
+      <FadeIn
+        delay={index < 8 ? staggerDelay(index) : 0}
+        style={{ width: cardWidth }}
+      >
+        <ProductCard product={item} width={cardWidth} />
+      </FadeIn>
+    ),
+    [cardWidth],
+  );
 
   const onOffer = filters.minDiscount > 0;
   const toolbar = (
@@ -312,7 +360,7 @@ export function ListingScreen({
           <ScreenHeader
             title={title}
             subtitle={
-              status === 'ready' ? plural(visible.length, 'item') : undefined
+              status === 'ready' ? plural(list.total, 'item') : undefined
             }
             onBack={onBack}
             right={
@@ -350,7 +398,7 @@ export function ListingScreen({
               </AppText>
               <AppText variant="caption" weight="600" style={{ opacity: 0.7 }}>
                 {status === 'ready'
-                  ? `${plural(visible.length, 'product')} to explore`
+                  ? `${plural(list.total, 'product')} to explore`
                   : 'Loading…'}
               </AppText>
             </View>
@@ -414,15 +462,15 @@ export function ListingScreen({
   );
 
   // A pale-yellow strip that points at the deals in what is showing.
-  const deals = products.filter(p => summarize(p).discount > 0);
-  const best = deals.reduce((m, p) => Math.max(m, summarize(p).discount), 0);
+  const dealsCount = stats?.dealsCount ?? 0;
+  const best = stats?.bestDiscount ?? 0;
   const dealsStrip =
-    deals.length > 0 && !onOffer ? (
+    dealsCount > 0 && !onOffer ? (
       <Pressable
         onPress={() => setFilters(f => ({ ...f, minDiscount: 1 }))}
         accessibilityRole="button"
         accessibilityLabel={`${plural(
-          deals.length,
+          dealsCount,
           'item',
         )} on offer, up to ${best}% off. Show them`}
         style={({ pressed }) => ({
@@ -452,7 +500,7 @@ export function ListingScreen({
         <View style={{ flex: 1 }}>
           <AppText weight="700">Up to {best}% off</AppText>
           <AppText variant="caption" tone="muted">
-            {plural(deals.length, 'item')} on offer right now
+            {plural(dealsCount, 'item')} on offer right now
           </AppText>
         </View>
         <AppText variant="bodySm" weight="700" tone="primary">
@@ -479,15 +527,15 @@ export function ListingScreen({
         data={visible}
         numColumns={columns}
         keyExtractor={item => item._id}
-        renderItem={({ item, index }) => (
-          // The first screenful cascades in; later rows just fade as they scroll up.
-          <FadeIn
-            delay={index < 8 ? staggerDelay(index) : 0}
-            style={{ width: cardWidth }}
-          >
-            <ProductCard product={item} width={cardWidth} />
-          </FadeIn>
-        )}
+        renderItem={renderItem}
+        onEndReached={list.loadMore}
+        onEndReachedThreshold={0.6}
+        // Only a few screens' worth of cards exist at once, however long the list grows.
+        initialNumToRender={6}
+        maxToRenderPerBatch={6}
+        updateCellsBatchingPeriod={40}
+        windowSize={7}
+        removeClippedSubviews={Platform.OS === 'android'}
         columnWrapperStyle={{ gap }}
         contentContainerStyle={{
           padding: spacing.lg,
@@ -553,14 +601,20 @@ export function ListingScreen({
           ) : undefined
         }
         ListFooterComponent={
-          !onBack && visible.length > 0 ? (
-            <PromoCard
-              icon={Heart}
-              title="Not ready to decide?"
-              message="Tap a heart to save it to your wishlist."
-              onPress={() => openTab('wishlist')}
-            />
-          ) : undefined
+          <ListFooter
+            loading={list.loadingMore}
+            failed={list.moreFailed}
+            onRetry={list.loadMore}
+          >
+            {!onBack && visible.length > 0 && !list.hasMore ? (
+              <PromoCard
+                icon={Heart}
+                title="Not ready to decide?"
+                message="Tap a heart to save it to your wishlist."
+                onPress={() => openTab('wishlist')}
+              />
+            ) : null}
+          </ListFooter>
         }
         ListEmptyComponent={
           <EmptyState
@@ -643,7 +697,11 @@ export function ListingScreen({
               style={{ flex: 1 }}
             />
             <AppButton
-              label={`Show ${plural(draftCount, 'item')}`}
+              label={
+                draftCount === null
+                  ? 'Show results'
+                  : `Show ${plural(draftCount, 'item')}`
+              }
               onPress={() => {
                 setFilters(draft);
                 setSheet(null);

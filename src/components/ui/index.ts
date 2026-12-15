@@ -24,3 +24,4 @@ export { StickyFooter } from './StickyFooter';
 export { TabBar, type TabItem } from './TabBar';
 export { ToastHost } from './ToastHost';
 export { Fill } from './Fill';
+export { ListFooter } from './ListFooter';

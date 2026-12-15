@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { useAuthStore } from '../stores/useAuthStore';
-import { Order, Product } from '../types/platform';
+import { Order, Product, SupportCategory } from '../types/platform';
 
 export type CustomerTab = 'home' | 'shop' | 'wishlist' | 'bag' | 'account';
 
@@ -22,7 +22,11 @@ export type Route =
   | { name: 'addressForm'; addressId?: string }
   | { name: 'notifications' }
   | { name: 'changePassword' }
-  | { name: 'editProfile' };
+  | { name: 'editProfile' }
+  | { name: 'helpCenter' }
+  | { name: 'supportTickets' }
+  | { name: 'supportForm'; orderId?: string; category?: SupportCategory }
+  | { name: 'supportTicket'; ticketId: string };
 
 export interface StackEntry {
   key: number;

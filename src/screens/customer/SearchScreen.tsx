@@ -84,7 +84,8 @@ export function SearchScreen({ initialQuery = '' }: { initialQuery?: string }) {
     }
     let stale = false;
     const timer = setTimeout(() => {
-      fetchProducts({ q: term })
+      // Only the suggestions are shown here; "See all" opens the full, paged list.
+      fetchProducts({ q: term, limit: MAX_SUGGESTIONS })
         .then(items => {
           if (stale) return;
           setResults(items);

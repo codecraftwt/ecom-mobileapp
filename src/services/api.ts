@@ -8,9 +8,22 @@ export const API_ORIGIN = Platform.select({
 
 export const API_BASE_URL = `${API_ORIGIN}/api/v1`;
 
-export function resolveMediaUrl(url?: string): string {
+/** Sizes the API keeps resized copies at (emapi imageVariants.ts). */
+const MEDIA_WIDTHS = [160, 320, 480, 720, 1080];
+
+/**
+ * Full address of an uploaded picture. With `pixelWidth`, a copy about that wide is asked for,
+ * so a card downloads a few kilobytes instead of the multi-megabyte original.
+ */
+export function resolveMediaUrl(url?: string, pixelWidth?: number): string {
   if (!url) return '';
   if (url.startsWith('http://') || url.startsWith('https://')) return url;
+  if (pixelWidth && url.startsWith('/api/v1/media/') && !url.includes('?')) {
+    const width =
+      MEDIA_WIDTHS.find(w => w >= pixelWidth) ??
+      MEDIA_WIDTHS[MEDIA_WIDTHS.length - 1];
+    return `${API_ORIGIN}${url}?w=${width}`;
+  }
   return `${API_ORIGIN}${url}`;
 }
 

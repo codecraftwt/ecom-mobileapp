@@ -1,5 +1,7 @@
 import {
   Bell,
+  ChevronRight,
+  Headset,
   Heart,
   KeyRound,
   LogOut,
@@ -12,16 +14,14 @@ import {
   UserRound,
 } from 'lucide-react-native';
 import React, { useEffect, useState } from 'react';
-import { Linking, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  AppButton,
   AppCard,
   AppScreen,
   AppText,
   ConfirmSheet,
   GradientView,
-  IconTile,
   ListRow,
   PressableScale,
 } from '../../components/ui';
@@ -30,10 +30,58 @@ import { useNavStore } from '../../navigation/useNavStore';
 import { useAuthStore } from '../../stores/useAuthStore';
 import { useOrdersStore } from '../../stores/useOrdersStore';
 import { useShopper } from '../../stores/useShopperStore';
-import { toast } from '../../stores/useToastStore';
+import {
+  selectUnreadSupport,
+  useSupportStore,
+} from '../../stores/useSupportStore';
 import { useTheme } from '../../theme/ThemeProvider';
+import { mix } from '../../utils/color';
 import { plural } from '../../utils/format';
-import { isClosed } from '../../utils/orderStatus';
+import { isTicketActive } from '../../utils/support';
+
+/** One hue per row, like system settings: quick to scan, and calm on the soft tiles. */
+const ICON = {
+  orders: '#2563EB',
+  wishlist: '#E11D48',
+  notifications: '#D97706',
+  addresses: '#059669',
+  profile: '#7C3AED',
+  security: '#0891B2',
+  theme: '#475569',
+  help: '#DB2777',
+};
+
+/** Height of the brand band the profile card sits across. */
+const BAND_OVERLAP = 64;
+
+/** Small count pill at the end of a row, with the usual chevron after it. */
+function RowPill({ label }: { label: string }) {
+  const { colors, radius, spacing } = useTheme();
+  return (
+    <View
+      style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}
+    >
+      <View
+        style={{
+          backgroundColor: colors.accent,
+          borderRadius: radius.full,
+          paddingHorizontal: spacing.sm,
+          paddingVertical: 2,
+        }}
+      >
+        <AppText
+          variant="caption"
+          weight="700"
+          maxFontSizeMultiplier={1.2}
+          style={{ color: '#1A1A1A' }}
+        >
+          {label}
+        </AppText>
+      </View>
+      <ChevronRight size={18} color={colors.textMuted} />
+    </View>
+  );
+}
 
 export function AccountScreen() {
   const {
@@ -54,11 +102,14 @@ export function AccountScreen() {
   const logout = useAuthStore(s => s.logout);
   const profile = useAuthStore(s => s.profile);
   const loadProfile = useAuthStore(s => s.loadProfile);
-  const orders = useOrdersStore(s => s.orders);
   const loadOrders = useOrdersStore(s => s.load);
   const wishlistCount = useShopper(s => s.wishlist.length);
   const addressCount = useShopper(s => s.addresses.length);
   const unread = useUnreadUpdates();
+  const supportReplies = useSupportStore(selectUnreadSupport);
+  const openRequests = useSupportStore(
+    s => s.tickets.filter(t => isTicketActive(t.status)).length,
+  );
   const [confirmLogout, setConfirmLogout] = useState(false);
 
   useEffect(() => {
@@ -70,7 +121,8 @@ export function AccountScreen() {
     !profile?.dateOfBirth && 'birthday',
   ].filter(Boolean) as string[];
 
-  const openOrders = orders.filter(o => !isClosed(o.status)).length;
+  // Counted on the server, so it is right however many orders there are.
+  const openOrders = useOrdersStore(s => s.counts.open);
   const initials = (user?.name ?? '')
     .trim()
     .split(/\s+/)
@@ -78,37 +130,34 @@ export function AccountScreen() {
     .map(part => part[0]?.toUpperCase())
     .join('');
 
-  const shortcuts = [
+  // A touch deeper than the default page colour, so white cards clearly lift off it.
+  const pageBg =
+    mode === 'dark'
+      ? colors.background
+      : mix(colors.background, colors.text, 0.035);
+  const card = [
     {
-      label: 'Orders',
-      value: orders.length,
-      icon: Package,
-      onPress: () => push({ name: 'orders' }),
+      overflow: 'hidden' as const,
+      borderColor: mode === 'dark' ? colors.border : 'transparent',
     },
-    {
-      label: 'Wishlist',
-      value: wishlistCount,
-      icon: Heart,
-      onPress: () => openTab('wishlist'),
-    },
-    {
-      label: 'Addresses',
-      value: addressCount,
-      icon: MapPin,
-      onPress: () => push({ name: 'addresses' }),
-    },
+    shadows.sm,
   ];
 
-  /** Small caps label above each group of rows. */
-  const groupLabel = (text: string) => (
+  // Text on the ink card is white in both modes.
+  const onHero = '#FFFFFF';
+  const onHeroMuted = 'rgba(255,255,255,0.7)';
+
+  const sectionLabel = (text: string) => (
     <AppText
       weight="700"
       tone="muted"
+      accessibilityRole="header"
       style={{
         fontSize: 11,
         lineHeight: 15,
-        letterSpacing: 1,
+        letterSpacing: 0.8,
         marginLeft: spacing.xs,
+        marginTop: spacing.sm,
       }}
     >
       {text.toUpperCase()}
@@ -119,166 +168,203 @@ export function AccountScreen() {
     <AppScreen
       scroll
       padded={false}
+      style={{ backgroundColor: pageBg }}
       onRefresh={async () => {
         await Promise.all([
           refreshConfig(),
           loadOrders(),
+          useSupportStore.getState().load(),
           loadProfile().catch(() => undefined),
         ]);
       }}
       contentContainerStyle={{ paddingBottom: spacing.xxl }}
     >
+      {/* Brand band behind the title; the profile card overlaps its lower edge. */}
       <GradientView
         vertical
         from={tints.headerTop}
         to={tints.headerBottom}
         style={{
-          paddingTop: insets.top + spacing.xl,
-          paddingHorizontal: spacing.lg,
-          paddingBottom: spacing.xxl + spacing.xl,
+          paddingTop: insets.top + spacing.lg,
+          paddingHorizontal: spacing.lg + spacing.xs,
+          paddingBottom: BAND_OVERLAP + spacing.lg,
         }}
       >
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: spacing.lg,
-          }}
-        >
-          <View
-            style={{
-              width: 72,
-              height: 72,
-              borderRadius: radius.full,
-              backgroundColor: '#1A1A1A',
-              borderWidth: 3,
-              borderColor: colors.surface,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <AppText
-              variant="h1"
-              maxFontSizeMultiplier={1}
-              style={{ color: '#FFFFFF' }}
-            >
-              {initials}
-            </AppText>
-          </View>
-          <View style={{ flex: 1, gap: 2 }}>
-            <AppText variant="h1" numberOfLines={1}>
-              {user?.name}
-            </AppText>
-            <View
-              style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}
-            >
-              <Mail size={13} color={colors.textMuted} />
-              <AppText
-                variant="bodySm"
-                numberOfLines={1}
-                tone="muted"
-                style={{ flexShrink: 1 }}
-              >
-                {user?.email}
-              </AppText>
-            </View>
-            <PressableScale
-              onPress={() => push({ name: 'editProfile' })}
-              accessibilityRole="button"
-              accessibilityLabel={
-                profile?.phone ? 'Edit mobile number' : 'Add mobile number'
-              }
-              style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}
-            >
-              <Phone
-                size={13}
-                color={profile?.phone ? colors.textMuted : colors.primary}
-              />
-              <AppText
-                variant="bodySm"
-                numberOfLines={1}
-                tone={profile?.phone ? 'muted' : undefined}
-                weight={profile?.phone ? undefined : '600'}
-                style={profile?.phone ? undefined : { color: colors.primary }}
-              >
-                {profile?.phone || 'Add mobile number'}
-              </AppText>
-            </PressableScale>
-          </View>
-          <PressableScale
-            onPress={() => push({ name: 'editProfile' })}
-            accessibilityRole="button"
-            accessibilityLabel="Edit profile"
-            hitSlop={8}
-            style={{
-              width: 38,
-              height: 38,
-              borderRadius: radius.full,
-              backgroundColor: colors.surface,
-              alignItems: 'center',
-              justifyContent: 'center',
-              alignSelf: 'flex-start',
-            }}
-          >
-            <Pencil size={16} color={colors.text} />
-          </PressableScale>
-        </View>
+        <AppText variant="display" accessibilityRole="header">
+          Account
+        </AppText>
+        <AppText variant="bodySm" tone="muted">
+          {store?.name
+            ? `Your ${store.name} profile`
+            : 'Your profile and settings'}
+        </AppText>
       </GradientView>
 
       <View
         style={{
           paddingHorizontal: spacing.lg,
-          marginTop: -spacing.xxl - 4,
+          marginTop: -BAND_OVERLAP,
           gap: spacing.md,
         }}
       >
-        <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-          {shortcuts.map(({ label, value, icon, onPress }) => (
-            <PressableScale
-              key={label}
-              onPress={onPress}
-              accessibilityLabel={`${label}, ${value}`}
-              style={[
-                {
-                  flex: 1,
-                  backgroundColor: colors.surface,
-                  borderRadius: radius.lg,
-                  borderWidth: 1,
-                  borderColor:
-                    mode === 'dark' ? colors.border : 'rgba(0,0,0,0.06)',
-                  padding: spacing.md,
-                  gap: spacing.sm,
-                },
-                shadows.sm,
-              ]}
+        {/* Profile card: who is signed in, and what they have with the store. */}
+        <GradientView
+          from={tints.heroTo}
+          to={tints.heroFrom}
+          style={[{ borderRadius: radius.lg }, shadows.md]}
+        >
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: spacing.md,
+              padding: spacing.lg,
+            }}
+          >
+            <View
+              style={{
+                width: 60,
+                height: 60,
+                borderRadius: radius.full,
+                backgroundColor: colors.accent,
+                borderWidth: 3,
+                borderColor: 'rgba(255,255,255,0.18)',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
             >
-              <IconTile icon={icon} size={32} />
-              <View>
-                <AppText variant="h1" style={{ lineHeight: 28 }}>
-                  {value}
-                </AppText>
-                <AppText variant="caption" tone="muted">
-                  {label}
+              <AppText
+                variant="h2"
+                maxFontSizeMultiplier={1}
+                style={{ color: '#1A1A1A' }}
+              >
+                {initials}
+              </AppText>
+            </View>
+            <View style={{ flex: 1, gap: 3 }}>
+              <AppText variant="h2" numberOfLines={1} style={{ color: onHero }}>
+                {user?.name}
+              </AppText>
+              <View
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}
+              >
+                <Mail size={12} color={onHeroMuted} />
+                <AppText
+                  variant="caption"
+                  numberOfLines={1}
+                  style={{ color: onHeroMuted, flexShrink: 1 }}
+                >
+                  {user?.email}
                 </AppText>
               </View>
+              <Pressable
+                onPress={() => push({ name: 'editProfile' })}
+                accessibilityRole="button"
+                accessibilityLabel={
+                  profile?.phone ? 'Edit mobile number' : 'Add mobile number'
+                }
+                hitSlop={6}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}
+              >
+                <Phone
+                  size={12}
+                  color={profile?.phone ? onHeroMuted : colors.accent}
+                />
+                <AppText
+                  variant="caption"
+                  numberOfLines={1}
+                  weight={profile?.phone ? undefined : '600'}
+                  style={{
+                    color: profile?.phone ? onHeroMuted : colors.accent,
+                  }}
+                >
+                  {profile?.phone || 'Add mobile number'}
+                </AppText>
+              </Pressable>
+            </View>
+            <PressableScale
+              onPress={() => push({ name: 'editProfile' })}
+              accessibilityRole="button"
+              accessibilityLabel="Edit profile"
+              hitSlop={8}
+              style={{
+                alignSelf: 'flex-start',
+                height: 30,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 5,
+                paddingHorizontal: spacing.md,
+                borderRadius: radius.full,
+                backgroundColor: 'rgba(255,255,255,0.14)',
+              }}
+            >
+              <Pencil size={12} color={onHero} />
+              <AppText
+                variant="caption"
+                weight="600"
+                maxFontSizeMultiplier={1.2}
+                style={{ color: onHero }}
+              >
+                Edit
+              </AppText>
             </PressableScale>
-          ))}
-        </View>
+          </View>
+        </GradientView>
 
-        {groupLabel('My shopping')}
-        <AppCard padded={false} style={{ overflow: 'hidden' }}>
+        {missingDetails.length > 0 ? (
+          <Pressable
+            onPress={() => push({ name: 'editProfile' })}
+            accessibilityRole="button"
+            accessibilityLabel={`Complete your profile. Add your ${missingDetails.join(
+              ' and ',
+            )}`}
+            style={({ pressed }) => ({
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: spacing.md,
+              padding: spacing.md,
+              borderRadius: radius.lg,
+              backgroundColor: tints.cream,
+              borderWidth: 1,
+              borderColor: colors.accent,
+              opacity: pressed ? 0.8 : 1,
+            })}
+          >
+            <UserRound size={18} color={colors.text} />
+            <View style={{ flex: 1 }}>
+              <AppText variant="bodySm" weight="600">
+                Complete your profile
+              </AppText>
+              <AppText variant="caption" tone="muted">
+                Add your {missingDetails.join(' and ')} for faster checkout
+              </AppText>
+            </View>
+            <ChevronRight size={18} color={colors.textMuted} />
+          </Pressable>
+        ) : null}
+
+        {sectionLabel('My shopping')}
+        <AppCard padded={false} style={card}>
           <ListRow
             icon={Package}
+            iconColor={ICON.orders}
             title="Your orders"
             subtitle={
               openOrders > 0
-                ? `${plural(openOrders, 'order')} in progress`
+                ? 'Track deliveries and returns'
                 : 'Track and review'
+            }
+            trailing={
+              openOrders > 0 ? (
+                <RowPill label={`${openOrders} active`} />
+              ) : undefined
             }
             onPress={() => push({ name: 'orders' })}
           />
           <ListRow
             icon={Heart}
+            iconColor={ICON.wishlist}
             title="Wishlist"
             subtitle={
               wishlistCount > 0
@@ -289,12 +375,17 @@ export function AccountScreen() {
           />
           <ListRow
             icon={Bell}
+            iconColor={ICON.notifications}
             title="Notifications"
-            subtitle={unread > 0 ? `${unread} new` : 'Order updates and offers'}
+            subtitle="Order updates and offers"
+            trailing={
+              unread > 0 ? <RowPill label={`${unread} new`} /> : undefined
+            }
             onPress={() => push({ name: 'notifications' })}
           />
           <ListRow
             icon={MapPin}
+            iconColor={ICON.addresses}
             title="Delivery addresses"
             subtitle={
               addressCount > 0
@@ -306,79 +397,78 @@ export function AccountScreen() {
           />
         </AppCard>
 
-        {groupLabel('Settings')}
-        <AppCard padded={false} style={{ overflow: 'hidden' }}>
+        {sectionLabel('Preferences')}
+        <AppCard padded={false} style={card}>
           <ListRow
             icon={UserRound}
-            title="Edit profile"
-            subtitle={
-              missingDetails.length > 0
-                ? `Add your ${missingDetails.join(' and ')}`
-                : 'Name, mobile number, birthday'
-            }
+            iconColor={ICON.profile}
+            title="Personal details"
+            subtitle="Name, mobile number, birthday"
             onPress={() => push({ name: 'editProfile' })}
           />
           <ListRow
+            icon={KeyRound}
+            iconColor={ICON.security}
+            title="Password and security"
+            subtitle="Change your password"
+            onPress={() => push({ name: 'changePassword' })}
+          />
+          <ListRow
             icon={Moon}
+            iconColor={ICON.theme}
             title="Dark mode"
             checked={mode === 'dark'}
             onPress={toggleMode}
-          />
-          <ListRow
-            icon={KeyRound}
-            title="Change password"
-            onPress={() => push({ name: 'changePassword' })}
             last
           />
         </AppCard>
 
-        {store?.supportEmail || store?.supportPhone ? (
-          <>
-            {groupLabel('Help & support')}
-            <AppCard padded={false} style={{ overflow: 'hidden' }}>
-              {store.supportEmail ? (
-                <ListRow
-                  icon={Mail}
-                  title="Email support"
-                  subtitle={store.supportEmail}
-                  last={!store.supportPhone}
-                  onPress={() => {
-                    Linking.openURL(`mailto:${store.supportEmail}`).catch(() =>
-                      toast.info(`Email us at ${store.supportEmail}`),
-                    );
-                  }}
+        {sectionLabel('Support')}
+        <AppCard padded={false} style={card}>
+          <ListRow
+            icon={Headset}
+            iconColor={ICON.help}
+            title="Help center"
+            subtitle={
+              openRequests > 0
+                ? plural(openRequests, 'open request')
+                : 'FAQs and contact support'
+            }
+            trailing={
+              supportReplies > 0 ? (
+                <RowPill
+                  label={`${supportReplies} ${
+                    supportReplies === 1 ? 'reply' : 'replies'
+                  }`}
                 />
-              ) : null}
-              {store.supportPhone ? (
-                <ListRow
-                  icon={Phone}
-                  title="Call support"
-                  subtitle={store.supportPhone}
-                  last
-                  onPress={() => {
-                    Linking.openURL(`tel:${store.supportPhone}`).catch(() =>
-                      toast.info(`Call us on ${store.supportPhone}`),
-                    );
-                  }}
-                />
-              ) : null}
-            </AppCard>
-          </>
-        ) : null}
+              ) : undefined
+            }
+            onPress={() => push({ name: 'helpCenter' })}
+            last
+          />
+        </AppCard>
 
-        <AppButton
-          label="Sign out"
-          icon={LogOut}
-          variant="danger"
-          size="lg"
-          fullWidth
-          onPress={() => setConfirmLogout(true)}
-          style={{ marginTop: spacing.sm }}
-        />
+        <AppCard padded={false} style={[...card, { marginTop: spacing.sm }]}>
+          <ListRow
+            icon={LogOut}
+            tone="error"
+            title="Sign out"
+            onPress={() => setConfirmLogout(true)}
+            last
+          />
+        </AppCard>
+
         {store?.name ? (
-          <AppText variant="caption" tone="muted" align="center">
-            {store.name}
-          </AppText>
+          <View style={{ alignItems: 'center', gap: 2, marginTop: spacing.sm }}>
+            <AppText variant="caption" weight="600" tone="muted">
+              {store.name}
+            </AppText>
+            {store.tagline ? (
+              <AppText variant="caption" tone="muted">
+                {store.tagline}
+              </AppText>
+            ) : null}
+          </View>
         ) : null}
       </View>
 

@@ -17,6 +17,7 @@ import { CartScreen } from '../screens/customer/CartScreen';
 import { ChangePasswordScreen } from '../screens/customer/ChangePasswordScreen';
 import { EditProfileScreen } from '../screens/customer/EditProfileScreen';
 import { CheckoutScreen } from '../screens/customer/CheckoutScreen';
+import { HelpCenterScreen } from '../screens/customer/HelpCenterScreen';
 import { HomeScreen } from '../screens/customer/HomeScreen';
 import { ListingScreen } from '../screens/customer/ListingScreen';
 import { MyOrdersScreen } from '../screens/customer/MyOrdersScreen';
@@ -25,12 +26,16 @@ import { OrderDetailScreen } from '../screens/customer/OrderDetailScreen';
 import { OrderSuccessScreen } from '../screens/customer/OrderSuccessScreen';
 import { ProductDetailScreen } from '../screens/customer/ProductDetailScreen';
 import { SearchScreen } from '../screens/customer/SearchScreen';
+import { SupportFormScreen } from '../screens/customer/SupportFormScreen';
+import { SupportTicketScreen } from '../screens/customer/SupportTicketScreen';
+import { SupportTicketsScreen } from '../screens/customer/SupportTicketsScreen';
 import { WishlistScreen } from '../screens/customer/WishlistScreen';
 import { selectCartCount, useCartStore } from '../stores/useCartStore';
 import { useCatalogStore } from '../stores/useCatalogStore';
 import { useMessagesStore } from '../stores/useMessagesStore';
 import { useOrdersStore } from '../stores/useOrdersStore';
 import { useShopper, useShopperStore } from '../stores/useShopperStore';
+import { useSupportStore } from '../stores/useSupportStore';
 import { useTheme } from '../theme/ThemeProvider';
 import { StackHost } from './StackHost';
 import { CustomerTab, Route, useNavStore } from './useNavStore';
@@ -79,6 +84,14 @@ function renderRoute(route: Route): React.ReactNode {
       return <ChangePasswordScreen />;
     case 'editProfile':
       return <EditProfileScreen />;
+    case 'helpCenter':
+      return <HelpCenterScreen />;
+    case 'supportTickets':
+      return <SupportTicketsScreen />;
+    case 'supportForm':
+      return <SupportFormScreen orderId={route.orderId} category={route.category} />;
+    case 'supportTicket':
+      return <SupportTicketScreen ticketId={route.ticketId} />;
   }
 }
 
@@ -146,6 +159,7 @@ export function CustomerApp() {
     void useCartStore.getState().load();
     void useOrdersStore.getState().load();
     void useMessagesStore.getState().load();
+    void useSupportStore.getState().load();
     void useShopperStore.getState().sync();
     const sub = BackHandler.addEventListener('hardwareBackPress', () =>
       useNavStore.getState().back(),

@@ -1,12 +1,12 @@
 import {
   ChevronRight,
-  Mail,
+  Headset,
   MapPin,
   Package,
   Truck,
 } from 'lucide-react-native';
 import React from 'react';
-import { Linking, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   OrderTracker,
@@ -236,22 +236,13 @@ export function OrderDetailScreen({ order: initial }: { order: Order }) {
         />
       </AppCard>
 
-      {store?.supportEmail ? (
-        <AppButton
-          label="Get help with this order"
-          icon={Mail}
-          variant="outline"
-          fullWidth
-          onPress={() => {
-            const subject = encodeURIComponent(
-              `Help with order ${order.orderNumber}`,
-            );
-            Linking.openURL(
-              `mailto:${store.supportEmail}?subject=${subject}`,
-            ).catch(() => toast.info(`Email us at ${store.supportEmail}`));
-          }}
-        />
-      ) : null}
+      <AppButton
+        label="Get help with this order"
+        icon={Headset}
+        variant="outline"
+        fullWidth
+        onPress={() => push({ name: 'supportForm', orderId: order._id })}
+      />
     </AppScreen>
   );
 }

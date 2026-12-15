@@ -229,3 +229,46 @@ export interface SavedAddress {
   country: string;
   isDefault: boolean;
 }
+
+export type SupportTicketStatus =
+  | 'open'
+  | 'in_progress'
+  | 'awaiting_customer'
+  | 'resolved'
+  | 'closed';
+
+export type SupportCategory =
+  | 'order'
+  | 'delivery'
+  | 'payment'
+  | 'return'
+  | 'product'
+  | 'account'
+  | 'other';
+
+export interface SupportMessage {
+  _id: string;
+  author: 'customer' | 'staff';
+  authorName: string;
+  body: string;
+  createdAt: string;
+}
+
+export interface SupportTicket {
+  _id: string;
+  ticketNumber: string;
+  subject: string;
+  category: SupportCategory;
+  orderId?: string;
+  orderNumber?: string;
+  status: SupportTicketStatus;
+  /** The store replied and the shopper hasn't opened it yet. */
+  unread: boolean;
+  lastMessage: SupportMessage | null;
+  /** Only on a single request, not in the list. */
+  messages?: SupportMessage[];
+  lastMessageAt: string;
+  resolvedAt?: string;
+  closedAt?: string;
+  createdAt: string;
+}

@@ -14,7 +14,15 @@ import {
   Watch,
 } from 'lucide-react-native';
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
+import {
+  Animated,
+  Dimensions,
+  PixelRatio,
+  StyleProp,
+  StyleSheet,
+  View,
+  ViewStyle,
+} from 'react-native';
 import { resolveMediaUrl } from '../../services/api';
 import { useTheme } from '../../theme/ThemeProvider';
 import { mix } from '../../utils/color';
@@ -46,6 +54,17 @@ function placeholderHue(title: string): string {
   let sum = 0;
   for (let i = 0; i < title.length; i += 1) sum += title.charCodeAt(i);
   return PLACEHOLDER_HUES[sum % PLACEHOLDER_HUES.length];
+}
+
+/** Pixels the photo is drawn at, from its size on screen; full screen width when unknown. */
+function drawnPixels(style: StyleProp<ViewStyle>): number {
+  const { width, height } = StyleSheet.flatten(style) ?? {};
+  const sides = [width, height].filter(
+    (v): v is number => typeof v === 'number',
+  );
+  const points =
+    sides.length > 0 ? Math.max(...sides) : Dimensions.get('window').width;
+  return PixelRatio.getPixelSizeForLayoutSize(points);
 }
 
 /** Product photo that fades in, with a drawn stand-in when it is missing or fails to load. */
@@ -84,8 +103,12 @@ export function ProductImage({
     >
       {showPhoto ? (
         <Animated.Image
-          source={{ uri: resolveMediaUrl(uri) }}
+          source={{ uri: resolveMediaUrl(uri, drawnPixels(style)) }}
           resizeMode={resizeMode}
+          // Decode at the drawn size, not the file's, to keep memory and scrolling light.
+          resizeMethod="resize"
+          // The fade below is ours; Android's own would play on top of it.
+          fadeDuration={0}
           accessibilityLabel={title}
           onLoad={() =>
             Animated.timing(opacity, {

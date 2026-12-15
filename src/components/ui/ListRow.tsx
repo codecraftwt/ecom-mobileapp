@@ -2,6 +2,7 @@ import { ChevronRight, type LucideIcon } from 'lucide-react-native';
 import React from 'react';
 import { Pressable, Switch, View } from 'react-native';
 import { useTheme } from '../../theme/ThemeProvider';
+import { mix } from '../../utils/color';
 import { AppText } from './AppText';
 
 export function ListRow({
@@ -9,6 +10,8 @@ export function ListRow({
   title,
   subtitle,
   tone = 'text',
+  iconStyle = 'accent',
+  iconColor,
   trailing,
   checked,
   last = false,
@@ -18,13 +21,28 @@ export function ListRow({
   title: string;
   subtitle?: string;
   tone?: 'text' | 'error';
+  /** 'neutral' puts the icon on a quiet grey tile, for long settings lists. */
+  iconStyle?: 'accent' | 'neutral';
+  /** Gives the icon its own colour on a soft tile of the same hue. Wins over iconStyle. */
+  iconColor?: string;
   trailing?: React.ReactNode;
   /** Makes the whole row an on/off switch; `onPress` flips it. */
   checked?: boolean;
   last?: boolean;
   onPress?: () => void;
 }) {
-  const { colors, tints, radius, spacing } = useTheme();
+  const { colors, tints, radius, spacing, mode } = useTheme();
+  const tile =
+    tone === 'error'
+      ? { bg: tints.errorSoft, fg: colors.error }
+      : iconColor
+      ? {
+          bg: mix(colors.surface, iconColor, mode === 'dark' ? 0.22 : 0.12),
+          fg: iconColor,
+        }
+      : iconStyle === 'neutral'
+      ? { bg: tints.sunken, fg: colors.text }
+      : { bg: colors.accent, fg: '#1A1A1A' };
   const isSwitch = checked !== undefined;
   const showChevron = onPress && tone !== 'error' && !isSwitch;
 
@@ -49,12 +67,12 @@ export function ListRow({
           width: 34,
           height: 34,
           borderRadius: radius.sm,
-          backgroundColor: tone === 'error' ? tints.errorSoft : colors.accent,
+          backgroundColor: tile.bg,
           alignItems: 'center',
           justifyContent: 'center',
         }}
       >
-        <Icon size={17} color={tone === 'error' ? colors.error : '#1A1A1A'} strokeWidth={1.9} />
+        <Icon size={17} color={tile.fg} strokeWidth={1.9} />
       </View>
       <View
         style={{
@@ -72,13 +90,21 @@ export function ListRow({
         <View style={{ flex: 1 }}>
           <AppText tone={tone}>{title}</AppText>
           {subtitle ? (
-            <AppText variant="caption" tone="muted" numberOfLines={1} style={{ marginTop: 1 }}>
+            <AppText
+              variant="caption"
+              tone="muted"
+              numberOfLines={1}
+              style={{ marginTop: 1 }}
+            >
               {subtitle}
             </AppText>
           ) : null}
         </View>
         {isSwitch ? (
-          <View pointerEvents="none" importantForAccessibility="no-hide-descendants">
+          <View
+            pointerEvents="none"
+            importantForAccessibility="no-hide-descendants"
+          >
             <Switch
               value={checked}
               trackColor={{ true: colors.primary, false: colors.border }}
@@ -86,7 +112,10 @@ export function ListRow({
             />
           </View>
         ) : null}
-        {trailing ?? (showChevron ? <ChevronRight size={18} color={colors.textMuted} /> : null)}
+        {trailing ??
+          (showChevron ? (
+            <ChevronRight size={18} color={colors.textMuted} />
+          ) : null)}
       </View>
     </Pressable>
   );
