@@ -1,10 +1,4 @@
-import { Platform } from 'react-native';
-
-export const API_ORIGIN = Platform.select({
-  android: 'http://10.0.2.2:5000',
-  ios: 'http://localhost:5000',
-  default: 'http://localhost:5000',
-});
+export const API_ORIGIN = 'https://ecom-api-ashen.vercel.app';
 
 export const API_BASE_URL = `${API_ORIGIN}/api/v1`;
 
