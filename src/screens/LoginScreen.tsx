@@ -27,9 +27,9 @@ export function LoginScreen() {
 
   const [mode, setMode] = useState<Mode>('signIn');
   const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState('rajpatwal@yopmail.com');
   const [phone, setPhone] = useState('');
-  const [password, setPassword] = useState('');
+  const [password, setPassword] = useState('Raj@8771');
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
